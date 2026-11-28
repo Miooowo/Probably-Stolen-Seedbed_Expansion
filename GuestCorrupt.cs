@@ -556,6 +556,16 @@ namespace GuestMaidenCorrupt
                 JacksonTrade.Keep(maiden, guest);
             }
 
+            if (!augmented && MentorSeedbed.Visiting())
+            {
+                MentorSeedbed.Apply(maiden);
+                StoreClient mentor = MentorSeedbed.Client();
+                if (mentor != null)
+                {
+                    BroodSync.MarkCaptured(mentor.displayName, ItemFactory.GetStr(maiden, "MAIDEN_IDENTITY_KEY"));
+                }
+            }
+
             if (augmented)
             {
                 ElectronicMaiden.Setup(maiden);

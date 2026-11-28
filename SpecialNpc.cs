@@ -51,7 +51,7 @@ namespace GuestMaidenCorrupt
                 Debug.LogWarning("[苗床顾客侵蚀] 识别特殊客人失败: " + ex.Message);
             }
 
-            return JacksonTrade.IsJackson(client);
+            return JacksonTrade.IsJackson(client) || MentorSeedbed.Is(client);
         }
 
         public static void Show(StoreClient client)
@@ -195,6 +195,11 @@ namespace GuestMaidenCorrupt
             if (JacksonTrade.IsJackson(client))
             {
                 return "special:inventor";
+            }
+
+            if (MentorSeedbed.Is(client))
+            {
+                return "special:lewd_meme_SpecialNPC.mentor";
             }
 
             string id = client.identifier;
