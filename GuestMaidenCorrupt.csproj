@@ -42,6 +42,10 @@
       <HintPath>$(GameDir)\Mods\lewd_meme\MidnightPawn.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="ReputationPop">
+      <HintPath>$(GameDir)\..\..\workshop\content\4348910\3829053332\ReputationPop.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
   <Target Name="InstallMod" AfterTargets="Build">

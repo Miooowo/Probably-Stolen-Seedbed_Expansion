@@ -1030,6 +1030,8 @@ namespace GuestMaidenCorrupt
                     StoreReputation.ModCurrentClientReputation(delta, true);
                     break;
             }
+
+            ReputationNotice.Show(IdOf(faction), delta);
         }
 
         public static void Add(string faction, double delta)
@@ -1050,6 +1052,7 @@ namespace GuestMaidenCorrupt
                     ReputationUIManager.Instance.NotifyReputation(id, delta < 0 ? -1 : 1);
                 }
 
+                ReputationNotice.Show(id, delta);
                 Debug.Log("[苗床顾客侵蚀] 声望 " + delta);
             }
             catch (Exception ex)
@@ -1079,4 +1082,28 @@ namespace GuestMaidenCorrupt
             }
         }
     }
+
+    static class ReputationNotice
+    {
+        static bool missing;
+
+        public static void Show(string factionId, double delta)
+        {
+            if (missing || string.IsNullOrEmpty(factionId))
+            {
+                return;
+            }
+
+            try
+            {
+                ReputationPop.Pop.Record(factionId, delta);
+            }
+            catch (Exception ex)
+            {
+                missing = true;
+                Debug.LogWarning("[苗床顾客侵蚀] 声望飘字不可用: " + ex.Message);
+            }
+        }
+    }
 }
+
