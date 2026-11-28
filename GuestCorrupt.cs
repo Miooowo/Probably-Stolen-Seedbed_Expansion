@@ -31,6 +31,7 @@ namespace GuestMaidenCorrupt
         static string pendingFaction;
         static GameItem pendingMaiden;
         static GameItem pendingTentacle;
+        static bool pendingListed;
         static int realCharge = -1;
         static int chanceFrame = -1;
         static GameItem chanceItem;
@@ -261,9 +262,10 @@ namespace GuestMaidenCorrupt
             return item.uniqueId != 0 && item.uniqueId == guest.uniqueId;
         }
 
-        public static void FinishDelivery(GameItem tentacle)
+        public static void FinishDelivery(GameItem tentacle, bool spent)
         {
             SpecialNpc.ReleaseIfGone();
+            bool tookListing = pendingListed;
             if (!pendingSuccess)
             {
                 if (!noticeRewritten && !string.IsNullOrEmpty(pendingFailText))
@@ -299,6 +301,16 @@ namespace GuestMaidenCorrupt
             }
 
             ClearDelivery();
+            if (tookListing)
+            {
+                if (spent)
+                {
+                    MentorSeedbed.PlaySaleDeparture();
+                }
+
+                return;
+            }
+
             CommonSense.Grant();
         }
 
@@ -492,6 +504,7 @@ namespace GuestMaidenCorrupt
             pendingFaction = null;
             pendingMaiden = null;
             pendingTentacle = null;
+            pendingListed = false;
         }
 
         static void Flee()
@@ -541,6 +554,26 @@ namespace GuestMaidenCorrupt
                 pendingFailText = "侵蚀失败，顾客被你吓跑了。";
                 Flee();
                 return null;
+            }
+
+            if (!augmented && MentorSeedbed.Visiting())
+            {
+                GameItem listed = MentorSeedbed.Listed(guest);
+                if (listed != null)
+                {
+                    pendingListed = true;
+                    pendingSuccess = true;
+                    pendingFaction = faction;
+                    pendingMaiden = listed;
+                    pendingText = "侵蚀成功，拿到了导师正在出售的苗床。";
+                    StoreClient mentor = MentorSeedbed.Client();
+                    if (mentor != null)
+                    {
+                        BroodSync.MarkCaptured(mentor.displayName, "special:lewd_meme_SpecialNPC.mentor");
+                    }
+
+                    return listed;
+                }
             }
 
             GameItem maiden = CopyUnlocked(guest, faction);

@@ -68,6 +68,96 @@ namespace GuestMaidenCorrupt
             }
         }
 
+        public static GameItem Listed(GameItem except)
+        {
+            if (!Visiting())
+            {
+                return null;
+            }
+
+            try
+            {
+                EmporiumEntry shop = EmporiumEntry.Instance;
+                if (shop == null)
+                {
+                    return null;
+                }
+
+                GameItem front = FindListing(shop.frontInvinvElement, except);
+                if (front != null)
+                {
+                    return front;
+                }
+
+                return FindListing(shop.backInvinvElement, except);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 查找导师出售的苗床失败: " + ex.Message);
+                return null;
+            }
+        }
+
+        public static void PlaySaleDeparture()
+        {
+            try
+            {
+                StoreClient client = Client();
+                if (client == null || PlayerStore.Instance == null || PlayerStore.Instance.currentClientInstance == null)
+                {
+                    return;
+                }
+
+                if (DialogUIManager.Instance != null)
+                {
+                    DialogUIManager.Instance.InterruptDialog();
+                }
+
+                client.OnDealAccepted();
+                Debug.Log("[苗床顾客侵蚀] 导师按卖出苗床后的台词离开");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 导师卖出后离店失败: " + ex.Message);
+            }
+        }
+
+        static GameItem FindListing(GameInventory inventory, GameItem except)
+        {
+            if (inventory == null || inventory.childItems == null)
+            {
+                return null;
+            }
+
+            foreach (GameItem item in inventory.childItems)
+            {
+                if (item == null || ReferenceEquals(item, except) || GeneralHelper.IsItemOwned(item) || !IsSeedbed(item))
+                {
+                    continue;
+                }
+
+                return item;
+            }
+
+            return null;
+        }
+
+        static bool IsSeedbed(GameItem item)
+        {
+            if (item == null || item.identifier != "maiden_lower")
+            {
+                return false;
+            }
+
+            if (item.IsTag(Marker))
+            {
+                return true;
+            }
+
+            string source = item.GetTagReadonly("MAIDEN_SPRITE_SRC") == null ? null : item.GetTagReadonly("MAIDEN_SPRITE_SRC").GetString();
+            return source == "mentor" && item.name == Text("item_maiden_mentor", "导师");
+        }
+
         public static void Apply(GameItem item)
         {
             if (item == null)

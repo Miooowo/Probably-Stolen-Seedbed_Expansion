@@ -35,7 +35,7 @@ namespace GuestMaidenCorrupt
         static void Postfix(GameItem tentacle, bool __result)
         {
             GuestCorrupt.RestoreGuestCharge(tentacle, __result);
-            GuestCorrupt.FinishDelivery(tentacle);
+            GuestCorrupt.FinishDelivery(tentacle, __result);
         }
     }
 
