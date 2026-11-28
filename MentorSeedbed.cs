@@ -3,7 +3,7 @@ using MidnightPawn.Api;
 using MidnightPawn.Game;
 using UnityEngine;
 
-namespace GuestMaidenCorrupt
+namespace Lewd_Meme_Seedbed_Expansion
 {
     // 淫色深空特殊 NPC：用精液或卖掉精液后，导师会来店，柜台上卖一张导师苗床。
     // 这里让侵蚀性触手直接得到同一张苗床。成功率仍走原来的淫力公式。

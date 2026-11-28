@@ -4,7 +4,7 @@ using HarmonyLib;
 using MidnightPawn.Game;
 using UnityEngine;
 
-namespace GuestMaidenCorrupt
+namespace Lewd_Meme_Seedbed_Expansion
 {
 	// 苗床 ↔ 顾客池双向同步：
 	//   1) 捕获时给苗床补 MAIDEN_IDENTITY_KEY，并把姓名写进 captured_held 名单。

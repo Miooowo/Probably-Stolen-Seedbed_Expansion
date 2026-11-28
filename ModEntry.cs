@@ -1,10 +1,10 @@
 using HarmonyLib;
 
-namespace GuestMaidenCorrupt
+namespace Lewd_Meme_Seedbed_Expansion
 {
     public class ModEntry : IMod
     {
-        public const string ModId = "guest_maiden_corrupt";
+        public const string ModId = "lewd_meme_seedbed_expansion";
 
         Harmony harmony;
 

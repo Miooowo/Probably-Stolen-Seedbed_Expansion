@@ -1,6 +1,6 @@
 using HarmonyLib;
 
-namespace GuestMaidenCorrupt
+namespace Lewd_Meme_Seedbed_Expansion
 {
     // 常识改变只让当前这位顾客自己的指认失效。玩家的扫描仪、试纸和放大镜不改。
     [HarmonyPatch(typeof(StoreClient), nameof(StoreClient.CanClientExposeThisFeature))]

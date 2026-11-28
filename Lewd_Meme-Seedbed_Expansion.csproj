@@ -3,12 +3,12 @@
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
-    <AssemblyName>GuestMaidenCorrupt</AssemblyName>
-    <RootNamespace>GuestMaidenCorrupt</RootNamespace>
+    <AssemblyName>Lewd_Meme-Seedbed_Expansion</AssemblyName>
+    <RootNamespace>Lewd_Meme_Seedbed_Expansion</RootNamespace>
     <Nullable>disable</Nullable>
     <GameDir>$(MSBuildProjectDirectory)\..\..</GameDir>
     <ManagedDir>$(GameDir)\Probably Stolen_Data\Managed</ManagedDir>
-    <ModInstallDir>$(GameDir)\Mods\GuestMaidenCorrupt</ModInstallDir>
+    <ModInstallDir>$(GameDir)\Mods\Lewd_Meme-Seedbed_Expansion</ModInstallDir>
   </PropertyGroup>
 
   <ItemGroup>

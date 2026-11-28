@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GuestMaidenCorrupt
+namespace Lewd_Meme_Seedbed_Expansion
 {
     public static class GuestChance
     {

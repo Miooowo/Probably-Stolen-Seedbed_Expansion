@@ -3,7 +3,7 @@ using HarmonyLib;
 using MidnightPawn.Game;
 using UnityEngine;
 
-namespace GuestMaidenCorrupt
+namespace Lewd_Meme_Seedbed_Expansion
 {
     // 主模组不给特殊客人做客人格。这里补一张可以拖上侵蚀性触手的卡。
     static class SpecialNpc

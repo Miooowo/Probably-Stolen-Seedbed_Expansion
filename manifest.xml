@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Manifest>
-  <ID>guest_maiden_corrupt</ID>
+  <ID>lewd_meme_seedbed_expansion</ID>
   <Name>苗床顾客侵蚀</Name>
   <Author>ClockCycas</Author>
   <ModVersion>0.2.1-demo</ModVersion>
@@ -12,7 +12,7 @@
     <Mod>lewd_meme</Mod>
   </Prerequisites>
   <Assemblies>
-    <Assembly>GuestMaidenCorrupt.dll</Assembly>
+    <Assembly>Lewd_Meme-Seedbed_Expansion.dll</Assembly>
   </Assemblies>
   <Capabilities />
 </Manifest>

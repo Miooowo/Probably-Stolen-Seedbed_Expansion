@@ -5,7 +5,7 @@ using MidnightPawn.Game;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GuestMaidenCorrupt
+namespace Lewd_Meme_Seedbed_Expansion
 {
     // 立绘模组只把大窗口换成当前那张图。左上角只改可拖动的那一张。
     // 原客人格是 64×64，高清管理器在同一 4×4 格里用 128 或 256 的纹理（默认 256）。

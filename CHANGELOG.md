@@ -1,11 +1,15 @@
 # 更新日志
 
-本文件记录苗床顾客侵蚀（GuestMaidenCorrupt）的显著变更。
+本文件记录苗床顾客侵蚀（Lewd_Meme-Seedbed_Expansion）的显著变更。
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)。
 当前版本是 `0.2.1-demo`。新的在前。
 
 ## [未发布]
+
+### 变更
+
+- 本机模组目录、程序集和清单编号改为 `Lewd_Meme-Seedbed_Expansion` / `lewd_meme_seedbed_expansion`。远程仓库名不变。
 
 ### 新增
 

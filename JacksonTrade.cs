@@ -5,7 +5,7 @@ using HarmonyLib;
 using MidnightPawn.Game;
 using UnityEngine;
 
-namespace GuestMaidenCorrupt
+namespace Lewd_Meme_Seedbed_Expansion
 {
     // 杰克逊博士苗床：与他买卖、或在他店里消费，每 1000 信用点 1 级，最高 99。
     // 每级：从他手里买 -1%，卖给他 +1%。
