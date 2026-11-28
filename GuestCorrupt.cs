@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using MidnightPawn.Api;
 using MidnightPawn.Game;
 using UnityEngine;
@@ -1085,24 +1086,66 @@ namespace GuestMaidenCorrupt
 
     static class ReputationNotice
     {
-        static bool missing;
+        static bool looked;
+        static MethodInfo record;
 
         public static void Show(string factionId, double delta)
         {
-            if (missing || string.IsNullOrEmpty(factionId))
+            if (string.IsNullOrEmpty(factionId))
             {
                 return;
             }
 
             try
             {
-                ReputationPop.Pop.Record(factionId, delta);
+                MethodInfo method = Ready();
+                if (method == null)
+                {
+                    return;
+                }
+
+                method.Invoke(null, new object[] { factionId, delta });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                missing = true;
-                Debug.LogWarning("[苗床顾客侵蚀] 声望飘字不可用: " + ex.Message);
             }
+        }
+
+        static MethodInfo Ready()
+        {
+            if (looked)
+            {
+                return record;
+            }
+
+            looked = true;
+            if (!Loaded())
+            {
+                return null;
+            }
+
+            Type pop = Type.GetType("ReputationPop.Pop, ReputationPop");
+            if (pop == null)
+            {
+                return null;
+            }
+
+            record = pop.GetMethod("Record", new Type[] { typeof(string), typeof(double) });
+            return record;
+        }
+
+        static bool Loaded()
+        {
+            Assembly[] loaded = AppDomain.CurrentDomain.GetAssemblies();
+            for (int i = 0; i < loaded.Length; i++)
+            {
+                if (loaded[i].GetName().Name == "ReputationPop")
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }
