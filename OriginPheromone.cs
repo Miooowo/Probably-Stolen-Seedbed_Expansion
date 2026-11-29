@@ -13,7 +13,8 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         const string SemenId = "tentacle_semen";
         const string TentacleId = "corrupt_tentacle";
-        const int BaseValue = 450;
+        const int OriginValue = 300;
+        const int TouchValue = 450;
         const int TentacleChargeCost = 50;
         const int StartUses = 3;
         const int MaxCap = 9;
@@ -69,8 +70,8 @@ namespace Lewd_Meme_Seedbed_Expansion
             item.name = "本源费洛蒙信息素";
             ContrabandHelper.InitContrabandItem(item, 3);
             item.SetGameItemType("LUXURY_ITEM");
-            item.SetValue(BaseValue);
-            item.unitBaseValue = BaseValue;
+            item.SetValue(OriginValue);
+            item.unitBaseValue = OriginValue;
             item.EnableManufacturer("solana");
             item.shortDescription = UnagedDescription;
             item.flavorText = "瓶口一开，连自己的名字都会跟着软下来。";
@@ -102,6 +103,11 @@ namespace Lewd_Meme_Seedbed_Expansion
             if (!IsTouch(item))
             {
                 item.shortDescription = UnagedDescription;
+                if (item.unitBaseValue == TouchValue)
+                {
+                    item.unitBaseValue = OriginValue;
+                    item.unitValue = OriginValue;
+                }
             }
 
             // 成品酒在 WINE_CONTAINER_STATE == 2 时，用同一个过夜回调调用 WineHelper.OnAgeWine。
@@ -183,7 +189,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             if (source != null && source.identifier == SemenId)
             {
-                return target != null && target.identifier == Id && NeedsRefill(target);
+                return CanSemenRefill(target);
             }
 
             if (CanTentacleRefill(source, target))
@@ -211,7 +217,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             bool keepValue = source.unitBaseValue > 0 && target.unitBaseValue > 0;
             UseCountHelper.ModMaxUseCount(target, Uses(source, UseCountHelper.MAX_USE_COUNT_INT));
             UseCountHelper.SetCurrentUseCount(target, current);
-            long value = keepValue ? BaseValue : 0;
+            long value = keepValue ? (IsTouch(target) ? TouchValue : OriginValue) : 0;
             target.unitBaseValue = value;
             target.unitValue = value;
             source.Destroy();
@@ -225,7 +231,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return;
             }
 
-            if (source == null || target == null || source.identifier != SemenId || target.identifier != Id || !NeedsRefill(target))
+            if (source == null || target == null || source.identifier != SemenId || !CanSemenRefill(target))
             {
                 return;
             }
@@ -270,6 +276,11 @@ namespace Lewd_Meme_Seedbed_Expansion
             return low == StartUses && high == StartUses * 2 && low + high <= MaxCap;
         }
 
+        static bool CanSemenRefill(GameItem bottle)
+        {
+            return bottle != null && bottle.identifier == Id && !IsTouch(bottle) && NeedsRefill(bottle);
+        }
+
         static bool NeedsRefill(GameItem item)
         {
             int max = Uses(item, UseCountHelper.MAX_USE_COUNT_INT);
@@ -311,7 +322,7 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         static bool SemenMay(GameItem self, GameItem target)
         {
-            return target != null && target.identifier == Id && NeedsRefill(target);
+            return CanSemenRefill(target);
         }
 
         static void OnSemenLoaded(GameItem item)
@@ -436,7 +447,7 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         static bool CanTentacleRefill(GameItem tentacle, GameItem bottle)
         {
-            if (tentacle == null || bottle == null || tentacle.identifier != TentacleId || bottle.identifier != Id)
+            if (tentacle == null || bottle == null || tentacle.identifier != TentacleId || bottle.identifier != Id || !IsTouch(bottle))
             {
                 return false;
             }
@@ -520,7 +531,8 @@ namespace Lewd_Meme_Seedbed_Expansion
         const string TradeSellId = "originPheromoneSelling";
         const int TouchDays = 10;
         public const string TouchName = "「触及」常识改变信息素";
-        const string UnagedDescription = "比市售费洛蒙更浓的香水。对着当前顾客喷一下，和这位顾客交易的利润 +35%。和酿好的酒一样，在店里过夜催陈 1 天；放进催陈器则按催陈器的天数催陈。满 10 天变成「触及」常识改变信息素。能用 3 次。把触手精液拖到瓶子上可以补满次数，补过之后这瓶不再有价值。把侵蚀性触手拖到瓶子上，或把瓶子拖到触手上，消耗 50 点淫力，当前次数 +1；次数已满或淫力不足则不能，价值不变。两瓶对拖只接受 3 次加 3 次，或 3 次加 6 次；两瓶都是 6 次时不能合并。";
+        const string UnagedDescription = "比市售费洛蒙更浓的香水。对着当前顾客喷一下，和这位顾客交易的利润 +35%。和酿好的酒一样，在店里过夜催陈 1 天；放进催陈器则按催陈器的天数催陈。满 10 天变成「触及」常识改变信息素。能用 3 次。基础价值 300。把触手精液拖到瓶子上可以补满次数，补过之后这瓶不再有价值。两瓶对拖只接受 3 次加 3 次，或 3 次加 6 次；两瓶都是 6 次时不能合并。";
+        const string TouchDescription = "对着当前顾客喷一下，加上常识改变。已经有常识改变的不会再加一次。基础价值 450。把侵蚀性触手拖到瓶子上，或把瓶子拖到触手上，消耗 50 点淫力，当前次数 +1；次数已满或淫力不足则不能，价值不变。";
 
         static StoreClient tradeMarked;
 
@@ -678,7 +690,12 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             item.ModifyTag(TouchTag, state => state.Enable());
             item.name = TouchName;
-            item.shortDescription = "对着当前顾客喷一下，加上常识改变。已经有常识改变的不会再加一次。";
+            item.shortDescription = TouchDescription;
+            if (item.unitBaseValue > 0)
+            {
+                item.unitBaseValue = TouchValue;
+                item.unitValue = TouchValue;
+            }
         }
 
         static int Tag(GameItem item, string tag)
