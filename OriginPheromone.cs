@@ -276,4 +276,21 @@ namespace Lewd_Meme_Seedbed_Expansion
             OriginPheromone.AttachSemen(__result);
         }
     }
+
+    // 精液原来的拖放处理不检查目标是不是侵蚀性触手。放行瓶子之后它会给瓶子写淫力、弹出喂触手的提示，并毁掉精液。
+    // 补满只放在瓶子的 onItemTargetThisFunc，这里让非触手目标直接失败，避免做两次。
+    [HarmonyPatch(typeof(CorruptTentacle), nameof(CorruptTentacle.OnSemenUsed))]
+    static class OriginPheromoneSemenFeedPatch
+    {
+        static bool Prefix(GameItem tentacle, ref bool __result)
+        {
+            if (tentacle != null && tentacle.identifier == "corrupt_tentacle")
+            {
+                return true;
+            }
+
+            __result = false;
+            return false;
+        }
+    }
 }
