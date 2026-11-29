@@ -28,7 +28,6 @@ namespace Lewd_Meme_Seedbed_Expansion
         static bool pendingSuccess;
         static string pendingText;
         static string pendingFailText;
-        static bool noticeRewritten;
         static string pendingFaction;
         static GameItem pendingMaiden;
         static GameItem pendingTentacle;
@@ -270,9 +269,9 @@ namespace Lewd_Meme_Seedbed_Expansion
             bool tookListing = pendingListed;
             if (!pendingSuccess)
             {
-                if (!noticeRewritten && !string.IsNullOrEmpty(pendingFailText))
+                if (!string.IsNullOrEmpty(pendingFailText))
                 {
-                    Toast.Show(pendingFailText, "触手");
+                    ErosionBanner.Show(pendingFailText);
                 }
 
                 ClearDelivery();
@@ -297,9 +296,9 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             pendingFaction = null;
-            if (!noticeRewritten && !string.IsNullOrEmpty(pendingText))
+            if (!string.IsNullOrEmpty(pendingText))
             {
-                Toast.Show(pendingText, "触手");
+                ErosionBanner.Show(pendingText);
             }
 
             ClearDelivery();
@@ -316,21 +315,14 @@ namespace Lewd_Meme_Seedbed_Expansion
             CommonSense.Grant();
         }
 
-        public static void RewriteNotice(ref string text)
+        public static bool HideTentaclePopup(string text)
         {
-            if (pendingSuccess && text == "触手把那个东西整个吞了下去，重新吐出一件新的东西。" && !string.IsNullOrEmpty(pendingText))
+            if (pendingSuccess && !string.IsNullOrEmpty(pendingText) && text == "触手把那个东西整个吞了下去，重新吐出一件新的东西。")
             {
-                text = pendingText;
-                noticeRewritten = true;
-                return;
+                return true;
             }
 
-            if (!string.IsNullOrEmpty(pendingFailText) && text == "这根触手试了试，没能把那个东西变成什么有用的东西。")
-            {
-                text = pendingFailText;
-                pendingFailText = null;
-                noticeRewritten = true;
-            }
+            return !string.IsNullOrEmpty(pendingFailText) && text == "这根触手试了试，没能把那个东西变成什么有用的东西。";
         }
 
         public static void NoteTentacle(GameItem tentacle)
@@ -502,7 +494,6 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             pendingText = null;
             pendingFailText = null;
-            noticeRewritten = false;
             pendingFaction = null;
             pendingMaiden = null;
             pendingTentacle = null;
@@ -582,7 +573,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             GameItem maiden = CopyUnlocked(guest, faction);
             if (maiden == null)
             {
-                Toast.Show(name + "被触手缠住了，但没能拖走。", "触手");
+                ErosionBanner.Show(name + "被触手缠住了，但没能拖走。");
                 return null;
             }
 

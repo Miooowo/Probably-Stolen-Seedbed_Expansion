@@ -54,9 +54,9 @@ namespace Lewd_Meme_Seedbed_Expansion
     [HarmonyPatch(typeof(Toast), "Show")]
     static class RewriteNoticePatch
     {
-        static void Prefix(ref string text)
+        static bool Prefix(string text)
         {
-            GuestCorrupt.RewriteNotice(ref text);
+            return !GuestCorrupt.HideTentaclePopup(text);
         }
     }
 
