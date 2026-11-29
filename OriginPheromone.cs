@@ -93,6 +93,11 @@ namespace Lewd_Meme_Seedbed_Expansion
             item.SetSpriteAndShapeFromMod(ModEntry.ModId, Id);
         }
 
+        static void ApplyTouchIcon(GameItem item)
+        {
+            item.SetSpriteAndShapeFromMod(ModEntry.ModId, TouchIcon);
+        }
+
         static void Bind(GameItem item)
         {
             if (item == null)
@@ -528,13 +533,14 @@ namespace Lewd_Meme_Seedbed_Expansion
         }
 
         const string AgeTag = "ORIGIN_PHEROMONE_AGE";
+        const string TouchIcon = "pheromone_pheromone_touch";
         const string BrewNightTag = "ORIGIN_PHEROMONE_BREW_NIGHT";
         const string TouchTag = "ORIGIN_PHEROMONE_TOUCH";
         const string TradeBuyId = "originPheromoneBuying";
         const string TradeSellId = "originPheromoneSelling";
         const int TouchDays = 10;
         public const string TouchName = "「触及」常识改变信息素";
-        const string UnagedDescription = "比市售费洛蒙更浓的香水。对着当前顾客喷一下，和这位顾客交易的利润 +35%。和酿好的酒一样，在店里过夜催陈 1 天；放进催陈器则按催陈器的天数催陈。满 10 天变成「触及」常识改变信息素。能用 3 次。基础价值 300。把触手精液拖到瓶子上可以补满次数，补过之后这瓶不再有价值。两瓶对拖只接受 3 次加 3 次，或 3 次加 6 次；两瓶都是 6 次时不能合并。";
+        const string UnagedDescription = "比市售费洛蒙更浓的香水。对着当前顾客喷一下，和这位顾客交易的利润 +35%。和酿好的酒一样，每过一夜熟成 1 天。放进催陈器时这一天照算，催陈器再额外催陈。满 10 天变成「触及」常识改变信息素。能用 3 次。基础价值 300。把触手精液拖到瓶子上可以补满次数，补过之后这瓶不再有价值。两瓶对拖只接受 3 次加 3 次，或 3 次加 6 次；两瓶都是 6 次时不能合并。";
         const string TouchDescription = "对着当前顾客喷一下，加上常识改变。已经有常识改变的不会再加一次。基础价值 450。把侵蚀性触手拖到瓶子上，或把瓶子拖到触手上，消耗 50 点淫力，当前次数 +1；次数已满或淫力不足则不能，价值不变。";
 
         static StoreClient tradeMarked;
@@ -667,20 +673,14 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return;
             }
 
-            int today = ItemLife.Today();
-            if (today >= 0)
-            {
-                item.ModifyTag(BrewNightTag, state => state.Enable().SetInt(today));
-            }
-
             if (AgableHelper.GetAge(item) >= TouchDays)
             {
                 BecomeTouch(item);
             }
         }
 
-        // 店里过夜的 onCycleEnd 会先走 WineHelper.OnAgeWine。催陈器也在那一轮里催。
-        // 走到 OnGoingSleepLate 时，这一夜已经催过的瓶子不再加第 2 天；没被遍历到的瓶子在这里补 1 天。
+        // 催陈器在 onCycleEnd 里按 GetAgingDays 额外调用 OnAgeWine，那几次不记成“每晚已加过”。
+        // OnGoingSleepLate 仍给每瓶加 1 天。店里遍历已经加过这 1 天的，用 BREW_NIGHT 跳过，避免每晚加两次。
         static void AgeNight()
         {
             try
@@ -737,7 +737,19 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             PrepareBrewAge(item);
             AgableHelper.OnAge(item);
+            MarkBrewNight(item);
             AfterBrewAge(item);
+        }
+
+        static void MarkBrewNight(GameItem item)
+        {
+            int today = ItemLife.Today();
+            if (item == null || today < 0)
+            {
+                return;
+            }
+
+            item.ModifyTag(BrewNightTag, state => state.Enable().SetInt(today));
         }
 
         static void BrewCycle(GameItem item, GameInventory inventory, SlotMarker slot)
@@ -748,6 +760,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             WineHelper.OnAgeWine(item);
+            MarkBrewNight(item);
         }
 
         static bool IsTouch(GameItem item)
@@ -760,6 +773,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             item.ModifyTag(TouchTag, state => state.Enable());
             item.name = TouchName;
             item.shortDescription = TouchDescription;
+            ApplyTouchIcon(item);
             if (item.unitBaseValue > 0)
             {
                 item.unitBaseValue = TouchValue;

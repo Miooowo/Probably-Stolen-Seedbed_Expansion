@@ -49,6 +49,7 @@
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModInstallDir)" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\manifest.xml" DestinationFolder="$(ModInstallDir)" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\Textures\Items\pheromone_pheromone.png" DestinationFolder="$(ModInstallDir)\Textures\Items" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\Textures\Items\pheromone_pheromone_touch.png" DestinationFolder="$(ModInstallDir)\Textures\Items" />
   </Target>
 
 </Project>
