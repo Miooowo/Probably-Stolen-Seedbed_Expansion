@@ -35,7 +35,6 @@ namespace Lewd_Meme_Seedbed_Expansion
             if (!hooked)
             {
                 ModHook.OnModItemDirectoryInit += Register;
-                ModHook.OnGoingSleepLate += AgeNight;
                 hooked = true;
             }
 
@@ -51,7 +50,6 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             ModHook.OnModItemDirectoryInit -= Register;
-            ModHook.OnGoingSleepLate -= AgeNight;
             hooked = false;
         }
 
@@ -74,7 +72,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             item.SetValue(BaseValue);
             item.unitBaseValue = BaseValue;
             item.EnableManufacturer("solana");
-            item.shortDescription = "比市售费洛蒙更浓的香水。对着当前顾客喷一下，和这位顾客交易的利润 +35%。每过一夜熟成 1 天，满 10 天变成「触及」常识改变信息素。能用 3 次。把触手精液拖到瓶子上可以补满次数，补过之后这瓶不再有价值。把侵蚀性触手拖到瓶子上，或把瓶子拖到触手上，消耗 50 点淫力，当前次数 +1；次数已满或淫力不足则不能，价值不变。两瓶对拖只接受 3 次加 3 次，或 3 次加 6 次；两瓶都是 6 次时不能合并。";
+            item.shortDescription = "比市售费洛蒙更浓的香水。对着当前顾客喷一下，和这位顾客交易的利润 +35%。放进催陈器才催陈，满 10 天变成「触及」常识改变信息素。能用 3 次。把触手精液拖到瓶子上可以补满次数，补过之后这瓶不再有价值。把侵蚀性触手拖到瓶子上，或把瓶子拖到触手上，消耗 50 点淫力，当前次数 +1；次数已满或淫力不足则不能，价值不变。两瓶对拖只接受 3 次加 3 次，或 3 次加 6 次；两瓶都是 6 次时不能合并。";
             item.flavorText = "瓶口一开，连自己的名字都会跟着软下来。";
             AudioHelper.InitGlass(item);
             UseCountHelper.InitUseCountItem(item, StartUses, false, false, false, 0, 0);
@@ -100,10 +98,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             ApplyIcon(item);
-            if (IsTouch(item))
-            {
-                BecomeTouch(item);
-            }
+            AdoptBrewAge(item);
             item.mayActivateSlotItemFunc = MaySpray;
             item.canActivateSlotItemFunc = MaySpray;
             item.onActivateSlotItemFunc = Spray;
@@ -513,7 +508,6 @@ namespace Lewd_Meme_Seedbed_Expansion
         }
 
         const string AgeTag = "ORIGIN_PHEROMONE_AGE";
-        const string AgeDayTag = "ORIGIN_PHEROMONE_AGE_DAY";
         const string TouchTag = "ORIGIN_PHEROMONE_TOUCH";
         const string TradeBuyId = "originPheromoneBuying";
         const string TradeSellId = "originPheromoneSelling";
@@ -612,64 +606,45 @@ namespace Lewd_Meme_Seedbed_Expansion
             return client != null && ReferenceEquals(client, tradeMarked);
         }
 
-        static void AgeNight()
+        static void AdoptBrewAge(GameItem item)
         {
-            try
+            if (item == null)
             {
-                int today = ItemLife.Today();
-                if (today < 0)
-                {
-                    return;
-                }
-
-                List<GameItem> owned = ItemLife.AllOwned();
-                if (owned != null)
-                {
-                    for (int i = 0; i < owned.Count; i++)
-                    {
-                        AgeOne(owned[i], today);
-                    }
-                }
-
-                EmporiumEntry entry = EmporiumEntry.Instance;
-                if (entry == null)
-                {
-                    return;
-                }
-
-                List<GameItem> nightly = entry.GetAllItems();
-                if (nightly == null)
-                {
-                    return;
-                }
-
-                for (int i = 0; i < nightly.Count; i++)
-                {
-                    AgeOne(nightly[i], today);
-                }
+                return;
             }
-            catch (Exception ex)
+
+            // 价值修正为 0。催陈器走 AgableHelper.OnAge，否则每天会改 unitValue。
+            AgableHelper.InitAgable(item, 0);
+            int previous = Tag(item, AgeTag);
+            if (previous > AgableHelper.GetAge(item))
             {
-                Debug.LogWarning("[苗床顾客侵蚀] 费洛蒙熟成失败: " + ex.Message);
+                item.ModifyTag(AgableHelper.AGE_INT, state => state.Enable().SetInt(previous));
+            }
+
+            if (IsTouch(item))
+            {
+                BecomeTouch(item);
             }
         }
 
-        static void AgeOne(GameItem item, int today)
+        public static void PrepareBrewAge(GameItem item)
         {
-            if (item == null || item.identifier != Id || !GeneralHelper.IsItemOwned(item))
+            if (item == null || item.identifier != Id)
             {
                 return;
             }
 
-            if (item.IsTag(AgeDayTag) && Tag(item, AgeDayTag) == today)
+            AgableHelper.InitAgable(item, 0);
+        }
+
+        public static void AfterBrewAge(GameItem item)
+        {
+            if (item == null || item.identifier != Id)
             {
                 return;
             }
 
-            SetTag(item, AgeDayTag, today);
-            int age = Tag(item, AgeTag) + 1;
-            SetTag(item, AgeTag, age);
-            if (age >= TouchDays)
+            if (AgableHelper.GetAge(item) >= TouchDays)
             {
                 BecomeTouch(item);
             }
@@ -677,7 +652,7 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         static bool IsTouch(GameItem item)
         {
-            return item != null && (item.IsTag(TouchTag) || Tag(item, AgeTag) >= TouchDays);
+            return item != null && (item.IsTag(TouchTag) || AgableHelper.GetAge(item) >= TouchDays || Tag(item, AgeTag) >= TouchDays);
         }
 
         static void BecomeTouch(GameItem item)
@@ -695,11 +670,6 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             return item.GetTagReadonly(tag).GetInt();
-        }
-
-        static void SetTag(GameItem item, string tag, int value)
-        {
-            item.ModifyTag(tag, state => state.Enable().SetInt(value));
         }
 
         static ItemFeature MakeTrade(string id, int percent)
@@ -799,6 +769,34 @@ namespace Lewd_Meme_Seedbed_Expansion
         static void Postfix(GameItem __result)
         {
             OriginPheromone.AttachTentacle(__result);
+        }
+    }
+
+    // 催陈器的格子和周期都问 MachineWineRack.CanAgeWine。原方法只认发酵完成的酒瓶。
+    [HarmonyPatch(typeof(MachineWineRack), nameof(MachineWineRack.CanAgeWine))]
+    static class OriginPheromoneAgeWellPatch
+    {
+        static void Postfix(GameItem wine, ref bool __result)
+        {
+            if (wine != null && wine.identifier == OriginPheromone.Id)
+            {
+                __result = true;
+            }
+        }
+    }
+
+    // 催陈器每个催陈日调用 WineHelper.OnAgeWine，里面再调用 AgableHelper.OnAge，天数写在 AGE_INT。
+    [HarmonyPatch(typeof(WineHelper), nameof(WineHelper.OnAgeWine))]
+    static class OriginPheromoneBrewAgePatch
+    {
+        static void Prefix(GameItem item)
+        {
+            OriginPheromone.PrepareBrewAge(item);
+        }
+
+        static void Postfix(GameItem item)
+        {
+            OriginPheromone.AfterBrewAge(item);
         }
     }
 }
