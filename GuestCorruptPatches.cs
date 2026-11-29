@@ -81,6 +81,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         static void Postfix(GameItem __instance)
         {
             CommonSense.OnClient(__instance);
+            OriginPheromone.OnTradeClient(__instance);
         }
     }
 
@@ -90,6 +91,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         static void Postfix(GameItem __instance)
         {
             CommonSense.OnWeighted(__instance);
+            OriginPheromone.OnTradeWeighted(__instance);
         }
     }
 
@@ -108,6 +110,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         static void Postfix()
         {
             CommonSense.End();
+            OriginPheromone.ClearTrade();
         }
     }
 
@@ -117,6 +120,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         static void Postfix()
         {
             CommonSense.End();
+            OriginPheromone.ClearTrade();
         }
     }
 
@@ -126,6 +130,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         static void Postfix()
         {
             CommonSense.End();
+            OriginPheromone.ClearTrade();
         }
     }
 

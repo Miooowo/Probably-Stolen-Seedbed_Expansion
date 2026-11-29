@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using HarmonyLib;
 using MidnightPawn.Game;
 using UnityEngine;
@@ -24,6 +25,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             if (!hooked)
             {
                 ModHook.OnModItemDirectoryInit += Register;
+                ModHook.OnGoingSleepLate += AgeNight;
                 hooked = true;
             }
 
@@ -38,6 +40,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             ModHook.OnModItemDirectoryInit -= Register;
+            ModHook.OnGoingSleepLate -= AgeNight;
             hooked = false;
         }
 
@@ -60,7 +63,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             item.SetValue(BaseValue);
             item.unitBaseValue = BaseValue;
             item.EnableManufacturer("solana");
-            item.shortDescription = "比市售费洛蒙更浓的香水。对着店里的顾客喷一下。能用 3 次。把触手精液拖到瓶子上可以补满次数，补过之后这瓶不再有价值。两瓶对拖只接受 3 次加 3 次，或 3 次加 6 次；两瓶都是 6 次时不能合并。";
+            item.shortDescription = "比市售费洛蒙更浓的香水。对着当前顾客喷一下，和这位顾客交易的利润 +35%。每过一夜熟成 1 天，满 10 天变成「触及」常识改变信息素。能用 3 次。把触手精液拖到瓶子上可以补满次数，补过之后这瓶不再有价值。两瓶对拖只接受 3 次加 3 次，或 3 次加 6 次；两瓶都是 6 次时不能合并。";
             item.flavorText = "瓶口一开，连自己的名字都会跟着软下来。";
             AudioHelper.InitGlass(item);
             UseCountHelper.InitUseCountItem(item, StartUses, false, false, false, 0, 0);
@@ -86,6 +89,10 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             ApplyIcon(item);
+            if (IsTouch(item))
+            {
+                BecomeTouch(item);
+            }
             item.mayActivateSlotItemFunc = MaySpray;
             item.canActivateSlotItemFunc = MaySpray;
             item.onActivateSlotItemFunc = Spray;
@@ -110,6 +117,11 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return false;
             }
 
+            if (IsTouch(item))
+            {
+                return true;
+            }
+
             return PlayerStore.Instance.currentClientInstance.GetClientBlueprint().perfumeInfluence != 2;
         }
 
@@ -120,8 +132,18 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return;
             }
 
+            bool touch = IsTouch(item);
             UseCountHelper.Use(item);
-            PlayerStore.Instance.currentClientInstance.GetClientBlueprint().perfumeInfluence = 2;
+            if (touch)
+            {
+                CommonSense.GrantTouch();
+            }
+            else
+            {
+                PlayerStore.Instance.currentClientInstance.GetClientBlueprint().perfumeInfluence = 2;
+                GrantTrade();
+            }
+
             PlayerStore.Instance.RefreshCounterItem();
             AudioManager.Instance.Play2("perfume_spray");
         }
@@ -271,8 +293,260 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             return false;
         }
-    }
 
+        const string AgeTag = "ORIGIN_PHEROMONE_AGE";
+        const string AgeDayTag = "ORIGIN_PHEROMONE_AGE_DAY";
+        const string TouchTag = "ORIGIN_PHEROMONE_TOUCH";
+        const string TradeBuyId = "originPheromoneBuying";
+        const string TradeSellId = "originPheromoneSelling";
+        const int TouchDays = 10;
+        public const string TouchName = "「触及」常识改变信息素";
+
+        static StoreClient tradeMarked;
+
+        public static void OnTradeClient(GameItem item)
+        {
+            try
+            {
+                if (item == null)
+                {
+                    return;
+                }
+
+                if (!TradeActive() || GeneralHelper.IsItemOwned(item))
+                {
+                    if (!TradeActive())
+                    {
+                        StripTrade(item);
+                    }
+
+                    return;
+                }
+
+                item.RemoveFeatureByCategory(TradeSellId);
+                item.AddItemFeature(MakeTrade(TradeBuyId, -35));
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 本源费洛蒙收购加成失败: " + ex.Message);
+            }
+        }
+
+        public static void OnTradeWeighted(GameItem item)
+        {
+            try
+            {
+                if (item == null)
+                {
+                    return;
+                }
+
+                if (!TradeActive())
+                {
+                    StripTrade(item);
+                    return;
+                }
+
+                if (GeneralHelper.IsItemOwned(item))
+                {
+                    item.RemoveFeatureByCategory(TradeBuyId);
+                    item.AddItemFeature(MakeTrade(TradeSellId, 35));
+                    return;
+                }
+
+                item.RemoveFeatureByCategory(TradeSellId);
+                item.AddItemFeature(MakeTrade(TradeBuyId, -35));
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 本源费洛蒙出售加成失败: " + ex.Message);
+            }
+        }
+
+        public static void ClearTrade()
+        {
+            if (tradeMarked == null)
+            {
+                return;
+            }
+
+            tradeMarked = null;
+            RefreshTrade();
+            VisitClient(OnTradeClient);
+        }
+
+        static void GrantTrade()
+        {
+            StoreClient client = CurrentClient();
+            if (client == null)
+            {
+                return;
+            }
+
+            tradeMarked = client;
+            RefreshTrade();
+            VisitClient(OnTradeClient);
+        }
+
+        static bool TradeActive()
+        {
+            StoreClient client = CurrentClient();
+            return client != null && ReferenceEquals(client, tradeMarked);
+        }
+
+        static void AgeNight()
+        {
+            try
+            {
+                int today = ItemLife.Today();
+                EmporiumEntry entry = EmporiumEntry.Instance;
+                if (today < 0 || entry == null)
+                {
+                    return;
+                }
+
+                AgeRoot(entry.invElement, today);
+                AgeRoot(entry.backInvinvElement, today);
+                AgeRoot(entry.hiddenElement, today);
+                AgeRoot(entry.showcaseElement, today);
+                AgeRoot(entry.frontInvinvElement, today);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 费洛蒙熟成失败: " + ex.Message);
+            }
+        }
+
+        static void AgeRoot(GameInventory root, int today)
+        {
+            if (root == null)
+            {
+                return;
+            }
+
+            List<GameItem> items = GraphUtils.FindAllChildrenType<GameItem>(root);
+            if (items == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                AgeOne(items[i], today);
+            }
+        }
+
+        static void AgeOne(GameItem item, int today)
+        {
+            if (item == null || item.identifier != Id || !GeneralHelper.IsItemOwned(item))
+            {
+                return;
+            }
+
+            if (Tag(item, AgeDayTag) == today)
+            {
+                return;
+            }
+
+            SetTag(item, AgeDayTag, today);
+            int age = Tag(item, AgeTag) + 1;
+            SetTag(item, AgeTag, age);
+            if (age >= TouchDays)
+            {
+                BecomeTouch(item);
+            }
+        }
+
+        static bool IsTouch(GameItem item)
+        {
+            return item != null && (item.IsTag(TouchTag) || Tag(item, AgeTag) >= TouchDays);
+        }
+
+        static void BecomeTouch(GameItem item)
+        {
+            item.ModifyTag(TouchTag, state => state.Enable());
+            item.name = TouchName;
+        }
+
+        static int Tag(GameItem item, string tag)
+        {
+            if (item == null || !item.IsTag(tag))
+            {
+                return 0;
+            }
+
+            return item.GetTagReadonly(tag).GetInt();
+        }
+
+        static void SetTag(GameItem item, string tag, int value)
+        {
+            item.ModifyTag(tag, state => state.Enable().SetInt(value));
+        }
+
+        static ItemFeature MakeTrade(string id, int percent)
+        {
+            ItemFeature feature = new ItemFeature();
+            feature.identifier = id;
+            feature.category = id;
+            feature.valueStage = (ItemFeature.ValueStage)1;
+            feature.SetPublicDisplay("本源费洛蒙");
+            feature.SetActualDisplay("本源费洛蒙");
+            feature.isFeatureMatch = true;
+            feature.SetPreExposedValueMod(percent, true);
+            return feature;
+        }
+
+        static void StripTrade(GameItem item)
+        {
+            item.RemoveFeatureByCategory(TradeBuyId);
+            item.RemoveFeatureByCategory(TradeSellId);
+        }
+
+        static void RefreshTrade()
+        {
+            if (PlayerStore.Instance != null)
+            {
+                PlayerStore.Instance.RefreshCounterItem();
+            }
+        }
+
+        static StoreClient CurrentClient()
+        {
+            PlayerStore store = PlayerStore.Instance;
+            StoreClientInstance visit = store == null ? null : store.currentClientInstance;
+            return visit == null ? null : visit.GetClientBlueprint();
+        }
+
+        static void VisitClient(Action<GameItem> act)
+        {
+            PlayerStore store = PlayerStore.Instance;
+            StoreClientInstance visit = store == null ? null : store.currentClientInstance;
+            if (visit == null)
+            {
+                return;
+            }
+
+            object grid = ModReflect.Get(visit, "gridInv");
+            if (!(grid is GameInventory inventory) || inventory.childItems == null)
+            {
+                return;
+            }
+
+            var copy = new List<GameItem>();
+            foreach (object entry in inventory.childItems)
+            {
+                if (entry is GameItem item)
+                {
+                    copy.Add(item);
+                }
+            }
+
+            for (int i = 0; i < copy.Count; i++)
+            {
+                act(copy[i]);
+            }
+        }
+    }
     [HarmonyPatch(typeof(ItemFactory), "CreateSemen")]
     static class OriginPheromoneSemenPatch
     {

@@ -33,7 +33,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 VisitGrid(OnClient);
                 if (fresh)
                 {
-                    Say(client);
+                    Say(client, SpokenLine);
                 }
 
                 Debug.Log("[苗床顾客侵蚀] 常识改变：买入价 -" + Percent + "%，卖出价 +" + Percent + "%，可与香水叠加");
@@ -133,7 +133,34 @@ namespace Lewd_Meme_Seedbed_Expansion
             return client != null && ReferenceEquals(client, marked);
         }
 
-        static void Say(StoreClient client)
+        public static void GrantTouch()
+        {
+            try
+            {
+                StoreClient client = Current();
+                if (client == null)
+                {
+                    Debug.LogWarning("[苗床顾客侵蚀] 没有当前顾客，常识改变没有加上");
+                    return;
+                }
+
+                if (!Active())
+                {
+                    marked = client;
+                    Refresh();
+                    VisitGrid(OnClient);
+                    Debug.Log("[苗床顾客侵蚀] 常识改变：买入价 -" + Percent + "%，卖出价 +" + Percent + "%，可与香水叠加");
+                }
+
+                Say(client, "嗯♥……感觉……脑袋变奇怪了……");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 常识改变失败: " + ex.Message);
+            }
+        }
+
+        static void Say(StoreClient client, string line)
         {
             try
             {
@@ -145,7 +172,7 @@ namespace Lewd_Meme_Seedbed_Expansion
 
                 string speaker = string.IsNullOrEmpty(client.displayName) ? "CLIENT" : client.displayName;
                 Dialogue dialogue = new Dialogue();
-                dialogue.SetText(speaker, SpokenLine);
+                dialogue.SetText(speaker, line);
                 dialogue.priority = Dialogue.IMPORTANT_PRIORITY;
                 ui.StartDialogue(dialogue, true);
             }
