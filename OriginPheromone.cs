@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using MidnightPawn.Game;
@@ -114,9 +116,98 @@ namespace Lewd_Meme_Seedbed_Expansion
             Bind(item);
         }
 
+        const string TouchIcon = "pheromone_pheromone_touch";
+        const string OriginIconResource = "Lewd_Meme_Seedbed_Expansion.pheromone_pheromone.png";
+        const string TouchIconResource = "Lewd_Meme_Seedbed_Expansion.pheromone_pheromone_touch.png";
+        static bool iconsReady;
+
         static void ApplyIcon(GameItem item)
         {
+            InstallIcons();
             item.SetSpriteAndShapeFromMod(ModEntry.ModId, Id);
+        }
+
+        static void ApplyTouchIcon(GameItem item)
+        {
+            InstallIcons();
+            item.SetSpriteAndShapeFromMod(ModEntry.ModId, TouchIcon);
+        }
+
+        static void InstallIcons()
+        {
+            if (iconsReady)
+            {
+                return;
+            }
+
+            LoadedMod mod = ModLoader.Mods.Find(entry => entry.Manifest != null && entry.Manifest.ID == ModEntry.ModId);
+            if (mod == null)
+            {
+                return;
+            }
+
+            bool origin = PutIcon(mod, Id, OriginIconResource);
+            bool touch = PutIcon(mod, TouchIcon, TouchIconResource);
+            iconsReady = origin && touch;
+        }
+
+        static bool PutIcon(LoadedMod mod, string key, string resourceName)
+        {
+            try
+            {
+                byte[] bytes = ReadResource(resourceName);
+                if (bytes == null)
+                {
+                    Debug.LogWarning("[苗床顾客侵蚀] 程序集里没有图标 " + resourceName);
+                    return false;
+                }
+
+                Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                if (!ImageConversion.LoadImage(texture, bytes, false))
+                {
+                    Debug.LogWarning("[苗床顾客侵蚀] 图标解码失败 " + key);
+                    return false;
+                }
+
+                texture.filterMode = FilterMode.Point;
+                texture.wrapMode = TextureWrapMode.Clamp;
+                texture.Apply();
+                Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f);
+                sprite.name = key;
+                mod.Sprites[key] = sprite;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 嵌入图标失败 " + key + ": " + ex.Message);
+                return false;
+            }
+        }
+
+        static byte[] ReadResource(string resourceName)
+        {
+            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName))
+            {
+                if (stream == null)
+                {
+                    return null;
+                }
+
+                byte[] bytes = new byte[stream.Length];
+                int read = 0;
+                while (read < bytes.Length)
+                {
+                    int count = stream.Read(bytes, read, bytes.Length - read);
+                    if (count <= 0)
+                    {
+                        break;
+                    }
+
+                    read += count;
+                }
+
+                return bytes;
+            }
         }
 
         static void Bind(GameItem item)
@@ -126,7 +217,14 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return;
             }
 
-            ApplyIcon(item);
+            if (item.identifier == TouchId)
+            {
+                ApplyTouchIcon(item);
+            }
+            else
+            {
+                ApplyIcon(item);
+            }
 
             AdoptBrewAge(item);
             if (item.identifier == Id)
@@ -832,7 +930,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             item.name = Loc.Text("touch_name", TouchName);
             item.flavorText = Loc.Text("touch_flavor", TouchFlavor);
             item.shortDescription = Loc.Text("touch_description", TouchDescription);
-            ApplyIcon(item);
+            ApplyTouchIcon(item);
             if (item.unitBaseValue > 0)
             {
                 item.unitBaseValue = TouchValue;

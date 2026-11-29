@@ -38,20 +38,34 @@
       <HintPath>$(ManagedDir)\0Harmony.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>$(ManagedDir)\UnityEngine.ImageConversionModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="MidnightPawn">
       <HintPath>$(GameDir)\Mods\lewd_meme\MidnightPawn.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
 
+  <ItemGroup>
+    <None Remove="Textures\Items\pheromone_pheromone.png" />
+    <None Remove="Textures\Items\pheromone_pheromone_touch.png" />
+    <EmbeddedResource Include="Textures\Items\pheromone_pheromone.png">
+      <LogicalName>Lewd_Meme_Seedbed_Expansion.pheromone_pheromone.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Textures\Items\pheromone_pheromone_touch.png">
+      <LogicalName>Lewd_Meme_Seedbed_Expansion.pheromone_pheromone_touch.png</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
   <Target Name="InstallMod" AfterTargets="Build">
     <MakeDir Directories="$(ModInstallDir)" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModInstallDir)" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\manifest.xml" DestinationFolder="$(ModInstallDir)" />
-    <Copy SourceFiles="$(MSBuildProjectDirectory)\Textures\Items\pheromone_pheromone.png" DestinationFolder="$(ModInstallDir)\Textures\Items" />
-    <Delete Files="$(ModInstallDir)\Textures\Items\pheromone_pheromone_touch.png" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\Localization\en.csv" DestinationFolder="$(ModInstallDir)\Localization" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\Localization\zh.csv" DestinationFolder="$(ModInstallDir)\Localization" />
+    <RemoveDir Directories="$(ModInstallDir)\Textures" />
   </Target>
 
 </Project>
