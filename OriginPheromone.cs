@@ -119,11 +119,6 @@ namespace Lewd_Meme_Seedbed_Expansion
             item.SetSpriteAndShapeFromMod(ModEntry.ModId, Id);
         }
 
-        static void ApplyTouchIcon(GameItem item)
-        {
-            item.SetSpriteAndShapeFromMod(ModEntry.ModId, TouchIcon);
-        }
-
         static void Bind(GameItem item)
         {
             if (item == null)
@@ -131,14 +126,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return;
             }
 
-            if (item.identifier == TouchId)
-            {
-                ApplyTouchIcon(item);
-            }
-            else
-            {
-                ApplyIcon(item);
-            }
+            ApplyIcon(item);
 
             AdoptBrewAge(item);
             if (item.identifier == Id)
@@ -593,7 +581,6 @@ namespace Lewd_Meme_Seedbed_Expansion
         }
 
         const string AgeTag = "ORIGIN_PHEROMONE_AGE";
-        const string TouchIcon = "pheromone_pheromone_touch";
         const string BrewNightTag = "ORIGIN_PHEROMONE_BREW_NIGHT";
         const string TouchTag = "ORIGIN_PHEROMONE_TOUCH";
         const string TradeBuyId = "originPheromoneBuying";
@@ -845,7 +832,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             item.name = Loc.Text("touch_name", TouchName);
             item.flavorText = Loc.Text("touch_flavor", TouchFlavor);
             item.shortDescription = Loc.Text("touch_description", TouchDescription);
-            ApplyTouchIcon(item);
+            ApplyIcon(item);
             if (item.unitBaseValue > 0)
             {
                 item.unitBaseValue = TouchValue;

@@ -49,7 +49,7 @@
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModInstallDir)" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\manifest.xml" DestinationFolder="$(ModInstallDir)" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\Textures\Items\pheromone_pheromone.png" DestinationFolder="$(ModInstallDir)\Textures\Items" />
-    <Copy SourceFiles="$(MSBuildProjectDirectory)\Textures\Items\pheromone_pheromone_touch.png" DestinationFolder="$(ModInstallDir)\Textures\Items" />
+    <Delete Files="$(ModInstallDir)\Textures\Items\pheromone_pheromone_touch.png" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\Localization\en.csv" DestinationFolder="$(ModInstallDir)\Localization" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\Localization\zh.csv" DestinationFolder="$(ModInstallDir)\Localization" />
   </Target>
