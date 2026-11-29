@@ -10,6 +10,7 @@ namespace Lewd_Meme_Seedbed_Expansion
     static class OriginPheromone
     {
         public const string Id = "pheromone_pheromone";
+        public const string TouchId = "mind_altering_pheromone";
 
         const string SemenId = "tentacle_semen";
         const string TentacleId = "corrupt_tentacle";
@@ -58,12 +59,20 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         static void Register(ModItemDirectory dir)
         {
-            if (dir == null || dir.Has(Id))
+            if (dir == null)
             {
                 return;
             }
 
-            dir.Add(Id, Create);
+            if (!dir.Has(Id))
+            {
+                dir.Add(Id, Create);
+            }
+
+            if (!dir.Has(TouchId))
+            {
+                dir.Add(TouchId, CreateTouch);
+            }
         }
 
         static GameItem Create()
@@ -77,6 +86,23 @@ namespace Lewd_Meme_Seedbed_Expansion
             item.EnableManufacturer("solana");
             item.shortDescription = UnagedDescription;
             item.flavorText = "瓶口一开，连自己的名字都会跟着软下来。";
+            AudioHelper.InitGlass(item);
+            UseCountHelper.InitUseCountItem(item, StartUses, false, false, false, 0, 0);
+            Bind(item);
+            return item;
+        }
+
+        static GameItem CreateTouch()
+        {
+            GameItem item = ItemDirectory.CreateEmptyItem(TouchId);
+            item.name = TouchName;
+            ContrabandHelper.InitContrabandItem(item, 3);
+            item.SetGameItemType("LUXURY_ITEM");
+            item.SetValue(TouchValue);
+            item.unitBaseValue = TouchValue;
+            item.EnableManufacturer("solana");
+            item.shortDescription = TouchDescription;
+            item.flavorText = "这一瓶已经不是原来的味道了。";
             AudioHelper.InitGlass(item);
             UseCountHelper.InitUseCountItem(item, StartUses, false, false, false, 0, 0);
             Bind(item);
@@ -105,9 +131,17 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return;
             }
 
-            ApplyIcon(item);
+            if (item.identifier == TouchId)
+            {
+                ApplyTouchIcon(item);
+            }
+            else
+            {
+                ApplyIcon(item);
+            }
+
             AdoptBrewAge(item);
-            if (!IsTouch(item))
+            if (item.identifier == Id)
             {
                 item.shortDescription = UnagedDescription;
                 if (item.unitBaseValue == TouchValue)
@@ -256,7 +290,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return false;
             }
 
-            if (source.identifier != Id || target.identifier != Id)
+            if (source.identifier != target.identifier || (source.identifier != Id && source.identifier != TouchId))
             {
                 return false;
             }
@@ -454,7 +488,7 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         static bool CanTentacleRefill(GameItem tentacle, GameItem bottle)
         {
-            if (tentacle == null || bottle == null || tentacle.identifier != TentacleId || bottle.identifier != Id || !IsTouch(bottle))
+            if (tentacle == null || bottle == null || tentacle.identifier != TentacleId || bottle.identifier != TouchId)
             {
                 return false;
             }
@@ -540,7 +574,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         const string TradeSellId = "originPheromoneSelling";
         const int TouchDays = 10;
         public const string TouchName = "「触及」常识改变信息素";
-        const string UnagedDescription = "比市售费洛蒙更浓的香水。对着当前顾客喷一下，和这位顾客交易的利润 +35%。和酿好的酒一样，每过一夜熟成 1 天。放进催陈器时这一天照算，催陈器再额外催陈。满 10 天变成「触及」常识改变信息素。能用 3 次。基础价值 300。把触手精液拖到瓶子上可以补满次数，补过之后这瓶不再有价值。两瓶对拖只接受 3 次加 3 次，或 3 次加 6 次；两瓶都是 6 次时不能合并。";
+        const string UnagedDescription = "比市售费洛蒙更浓的香水。对着当前顾客喷一下，和这位顾客交易的利润 +35%。和酿好的酒一样，每过一夜熟成 1 天。放进催陈器时这一天照算，催陈器再额外催陈。满 10 天变成另一件物品「触及」常识改变信息素。能用 3 次。基础价值 300。把触手精液拖到瓶子上可以补满次数，补过之后这瓶不再有价值。两瓶对拖只接受 3 次加 3 次，或 3 次加 6 次；两瓶都是 6 次时不能合并。";
         const string TouchDescription = "对着当前顾客喷一下，加上常识改变。已经有常识改变的不会再加一次。基础价值 450。把侵蚀性触手拖到瓶子上，或把瓶子拖到触手上，消耗 50 点淫力，当前次数 +1；次数已满或淫力不足则不能，价值不变。";
 
         static StoreClient tradeMarked;
@@ -650,7 +684,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 item.ModifyTag(AgableHelper.AGE_INT, state => state.Enable().SetInt(previous));
             }
 
-            if (IsTouch(item))
+            if (item.identifier == TouchId || ReadyToConvert(item))
             {
                 BecomeTouch(item);
             }
@@ -666,17 +700,9 @@ namespace Lewd_Meme_Seedbed_Expansion
             AgableHelper.InitAgable(item, 0);
         }
 
-        public static void AfterBrewAge(GameItem item)
+        static bool ReadyToConvert(GameItem item)
         {
-            if (item == null || item.identifier != Id)
-            {
-                return;
-            }
-
-            if (AgableHelper.GetAge(item) >= TouchDays)
-            {
-                BecomeTouch(item);
-            }
+            return item != null && item.identifier == Id && (item.IsTag(TouchTag) || AgableHelper.GetAge(item) >= TouchDays || Tag(item, AgeTag) >= TouchDays);
         }
 
         // 催陈器在 onCycleEnd 里按 GetAgingDays 额外调用 OnAgeWine，那几次不记成“每晚已加过”。
@@ -732,13 +758,21 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             if (item.IsTag(BrewNightTag) && Tag(item, BrewNightTag) == today)
             {
+                if (ReadyToConvert(item))
+                {
+                    BecomeTouch(item);
+                }
+
                 return;
             }
 
             PrepareBrewAge(item);
             AgableHelper.OnAge(item);
             MarkBrewNight(item);
-            AfterBrewAge(item);
+            if (ReadyToConvert(item))
+            {
+                BecomeTouch(item);
+            }
         }
 
         static void MarkBrewNight(GameItem item)
@@ -765,11 +799,19 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         static bool IsTouch(GameItem item)
         {
-            return item != null && (item.IsTag(TouchTag) || AgableHelper.GetAge(item) >= TouchDays || Tag(item, AgeTag) >= TouchDays);
+            return item != null && item.identifier == TouchId;
         }
 
         static void BecomeTouch(GameItem item)
         {
+            if (item == null || (item.identifier != Id && item.identifier != TouchId))
+            {
+                return;
+            }
+
+            int current = Uses(item, UseCountHelper.CURRENT_USE_COUNT_INT);
+            int max = Uses(item, UseCountHelper.MAX_USE_COUNT_INT);
+            item.identifier = TouchId;
             item.ModifyTag(TouchTag, state => state.Enable());
             item.name = TouchName;
             item.shortDescription = TouchDescription;
@@ -778,6 +820,17 @@ namespace Lewd_Meme_Seedbed_Expansion
             {
                 item.unitBaseValue = TouchValue;
                 item.unitValue = TouchValue;
+            }
+
+            int maxNow = Uses(item, UseCountHelper.MAX_USE_COUNT_INT);
+            if (max > 0 && maxNow <= 0)
+            {
+                UseCountHelper.ModMaxUseCount(item, max);
+            }
+
+            if (current > 0 && Uses(item, UseCountHelper.CURRENT_USE_COUNT_INT) != current)
+            {
+                UseCountHelper.SetCurrentUseCount(item, current);
             }
         }
 
@@ -908,14 +961,15 @@ namespace Lewd_Meme_Seedbed_Expansion
     [HarmonyPatch(typeof(WineHelper), nameof(WineHelper.OnAgeWine))]
     static class OriginPheromoneBrewAgePatch
     {
-        static void Prefix(GameItem item)
+        static bool Prefix(GameItem item)
         {
-            OriginPheromone.PrepareBrewAge(item);
-        }
+            if (item != null && item.identifier == OriginPheromone.TouchId)
+            {
+                return false;
+            }
 
-        static void Postfix(GameItem item)
-        {
-            OriginPheromone.AfterBrewAge(item);
+            OriginPheromone.PrepareBrewAge(item);
+            return true;
         }
     }
 }
