@@ -55,7 +55,6 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             GameItem item = ItemDirectory.CreateEmptyItem(Id);
             item.name = "本源费洛蒙信息素";
-            item.SetSpriteAndShape("Items/items_amenities", "perfume2");
             ContrabandHelper.InitContrabandItem(item, 3);
             item.SetGameItemType("LUXURY_ITEM");
             item.SetValue(BaseValue);
@@ -74,6 +73,11 @@ namespace Lewd_Meme_Seedbed_Expansion
             Bind(item);
         }
 
+        static void ApplyIcon(GameItem item)
+        {
+            item.SetSpriteAndShapeFromMod(ModEntry.ModId, Id);
+        }
+
         static void Bind(GameItem item)
         {
             if (item == null)
@@ -81,6 +85,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return;
             }
 
+            ApplyIcon(item);
             item.mayActivateSlotItemFunc = MaySpray;
             item.canActivateSlotItemFunc = MaySpray;
             item.onActivateSlotItemFunc = Spray;
