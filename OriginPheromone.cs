@@ -152,6 +152,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             // 成品酒在 WINE_CONTAINER_STATE == 2 时，用同一个过夜回调调用 WineHelper.OnAgeWine。
+            KeepWhenEmpty(item);
             item.onCycleEndSlotItemFunc = BrewCycle;
             item.mayActivateSlotItemFunc = MaySpray;
             item.canActivateSlotItemFunc = MaySpray;
@@ -193,7 +194,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             bool touch = IsTouch(item);
-            UseCountHelper.Use(item);
+            SpendUse(item);
             if (touch)
             {
                 ClearTrade();
@@ -214,6 +215,29 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             PlayerStore.Instance.RefreshCounterItem();
             AudioManager.Instance.Play2("perfume_spray");
+        }
+
+        static void KeepWhenEmpty(GameItem item)
+        {
+            if (item == null || (item.identifier != Id && item.identifier != TouchId))
+            {
+                return;
+            }
+
+            item.ModifyTag(UseCountHelper.USE_COUNT_DESTROY_ON_EMPTY_BOOL, state => state.Enable().SetBool(false));
+        }
+
+        static void SpendUse(GameItem item)
+        {
+            KeepWhenEmpty(item);
+            int current = Uses(item, UseCountHelper.CURRENT_USE_COUNT_INT);
+            int next = current - 1;
+            if (next < 0)
+            {
+                next = 0;
+            }
+
+            UseCountHelper.SetCurrentUseCount(item, next);
         }
 
         static bool MayMerge(GameItem source, GameItem target)
