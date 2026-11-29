@@ -362,7 +362,7 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         static bool Prefix(GameItem tentacle, GameItem semen, ref bool __result)
         {
-            if (tentacle == null)
+            if (tentacle == null || tentacle.identifier != "corrupt_tentacle")
             {
                 __result = false;
                 return false;
