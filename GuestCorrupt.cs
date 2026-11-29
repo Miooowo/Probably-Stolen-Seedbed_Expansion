@@ -573,6 +573,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                         BroodSync.MarkCaptured(mentor.displayName, "special:lewd_meme_SpecialNPC.mentor");
                     }
 
+                    WriteCaptureLog(listed, true);
                     return listed;
                 }
             }
@@ -590,9 +591,11 @@ namespace Lewd_Meme_Seedbed_Expansion
                 JacksonTrade.Keep(maiden, guest);
             }
 
+            bool keepDescription = false;
             if (!augmented && MentorSeedbed.Visiting())
             {
                 MentorSeedbed.Apply(maiden);
+                keepDescription = true;
                 StoreClient mentor = MentorSeedbed.Client();
                 if (mentor != null)
                 {
@@ -608,6 +611,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 pendingMaiden = maiden;
                 pendingText = "侵蚀成功，沦为电子苗床。";
                 BroodSync.MarkCaptured(TentacleApi.GetName(maiden), ItemFactory.GetStr(maiden, "MAIDEN_IDENTITY_KEY"));
+                WriteCaptureLog(maiden, false);
                 return maiden;
             }
 
@@ -616,7 +620,24 @@ namespace Lewd_Meme_Seedbed_Expansion
             pendingMaiden = maiden;
             pendingText = "侵蚀成功，顾客沦为了你的苗床。";
             BroodSync.MarkCaptured(TentacleApi.GetName(maiden), ItemFactory.GetStr(maiden, "MAIDEN_IDENTITY_KEY"));
+            WriteCaptureLog(maiden, keepDescription);
             return maiden;
+        }
+
+        static void WriteCaptureLog(GameItem maiden, bool keepDescription)
+        {
+            try
+            {
+                NpcExtras.WriteCapture(maiden, "商店", "侵蚀性触手");
+                if (!keepDescription)
+                {
+                    TentacleApi.RefreshDescription(maiden);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 写捕捉记录失败: " + ex.Message);
+            }
         }
 
         static void KillAugmented()
