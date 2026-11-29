@@ -36,6 +36,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             if (!hooked)
             {
                 ModHook.OnModItemDirectoryInit += Register;
+                ModHook.OnGoingSleepLate += AgeNight;
                 hooked = true;
             }
 
@@ -51,6 +52,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             ModHook.OnModItemDirectoryInit -= Register;
+            ModHook.OnGoingSleepLate -= AgeNight;
             hooked = false;
         }
 
@@ -526,6 +528,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         }
 
         const string AgeTag = "ORIGIN_PHEROMONE_AGE";
+        const string BrewNightTag = "ORIGIN_PHEROMONE_BREW_NIGHT";
         const string TouchTag = "ORIGIN_PHEROMONE_TOUCH";
         const string TradeBuyId = "originPheromoneBuying";
         const string TradeSellId = "originPheromoneSelling";
@@ -664,13 +667,79 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return;
             }
 
+            int today = ItemLife.Today();
+            if (today >= 0)
+            {
+                item.ModifyTag(BrewNightTag, state => state.Enable().SetInt(today));
+            }
+
             if (AgableHelper.GetAge(item) >= TouchDays)
             {
                 BecomeTouch(item);
             }
         }
 
-        // 不在这里加天数。天数只来自 WineHelper.OnAgeWine → AgableHelper.OnAge 写入的 AGE_INT。
+        // 店里过夜的 onCycleEnd 会先走 WineHelper.OnAgeWine。催陈器也在那一轮里催。
+        // 走到 OnGoingSleepLate 时，这一夜已经催过的瓶子不再加第 2 天；没被遍历到的瓶子在这里补 1 天。
+        static void AgeNight()
+        {
+            try
+            {
+                int today = ItemLife.Today();
+                if (today < 0)
+                {
+                    return;
+                }
+
+                List<GameItem> owned = ItemLife.AllOwned();
+                if (owned != null)
+                {
+                    for (int i = 0; i < owned.Count; i++)
+                    {
+                        AgeOneNight(owned[i], today);
+                    }
+                }
+
+                EmporiumEntry entry = EmporiumEntry.Instance;
+                if (entry == null)
+                {
+                    return;
+                }
+
+                List<GameItem> nightly = entry.GetAllItems();
+                if (nightly == null)
+                {
+                    return;
+                }
+
+                for (int i = 0; i < nightly.Count; i++)
+                {
+                    AgeOneNight(nightly[i], today);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 费洛蒙熟成失败: " + ex.Message);
+            }
+        }
+
+        static void AgeOneNight(GameItem item, int today)
+        {
+            if (item == null || item.identifier != Id || !GeneralHelper.IsItemOwned(item))
+            {
+                return;
+            }
+
+            if (item.IsTag(BrewNightTag) && Tag(item, BrewNightTag) == today)
+            {
+                return;
+            }
+
+            PrepareBrewAge(item);
+            AgableHelper.OnAge(item);
+            AfterBrewAge(item);
+        }
+
         static void BrewCycle(GameItem item, GameInventory inventory, SlotMarker slot)
         {
             if (item == null || item.identifier != Id)
