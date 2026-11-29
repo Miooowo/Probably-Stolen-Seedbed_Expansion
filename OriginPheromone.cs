@@ -21,6 +21,8 @@ namespace Lewd_Meme_Seedbed_Expansion
         const int TentacleChargeCost = 50;
         const int StartUses = 3;
         const int MaxCap = 9;
+        const int OriginContrabandLevel = 3;
+        const int TouchContrabandLevel = 4;
 
         static readonly Func<GameItem, GameItem, bool> SemenMayFunc = SemenMay;
         static readonly Action<GameItem> SemenLoadedFunc = OnSemenLoaded;
@@ -81,7 +83,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             GameItem item = ItemDirectory.CreateEmptyItem(Id);
             item.name = Loc.Text("pheromone_name", OriginName);
-            ContrabandHelper.InitContrabandItem(item, 3);
+            ContrabandHelper.InitContrabandItem(item, OriginContrabandLevel);
             item.SetGameItemType("LUXURY_ITEM");
             item.SetValue(OriginValue);
             item.unitBaseValue = OriginValue;
@@ -98,7 +100,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             GameItem item = ItemDirectory.CreateEmptyItem(TouchId);
             item.name = Loc.Text("touch_name", TouchName);
-            ContrabandHelper.InitContrabandItem(item, 3);
+            ContrabandHelper.InitContrabandItem(item, TouchContrabandLevel);
             item.SetGameItemType("LUXURY_ITEM");
             item.SetValue(TouchValue);
             item.unitBaseValue = TouchValue;
@@ -931,6 +933,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             item.flavorText = Loc.Text("touch_flavor", TouchFlavor);
             item.shortDescription = Loc.Text("touch_description", TouchDescription);
             ApplyTouchIcon(item);
+            ContrabandHelper.InitContrabandItem(item, TouchContrabandLevel);
             if (item.unitBaseValue > 0)
             {
                 item.unitBaseValue = TouchValue;
