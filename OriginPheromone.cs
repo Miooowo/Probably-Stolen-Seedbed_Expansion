@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using MidnightPawn.Game;
 using UnityEngine;
@@ -11,12 +12,21 @@ namespace Lewd_Meme_Seedbed_Expansion
         public const string Id = "pheromone_pheromone";
 
         const string SemenId = "tentacle_semen";
-        const int BaseValue = 300;
+        const string TentacleId = "corrupt_tentacle";
+        const int BaseValue = 450;
+        const int TentacleChargeCost = 50;
         const int StartUses = 3;
         const int MaxCap = 9;
 
         static readonly Func<GameItem, GameItem, bool> SemenMayFunc = SemenMay;
         static readonly Action<GameItem> SemenLoadedFunc = OnSemenLoaded;
+        static readonly Func<GameItem, GameItem, bool> TentacleMayFunc = TentacleMay;
+        static readonly Func<GameItem, GameItem, bool> TentacleDropMayFunc = TentacleDropMay;
+        static readonly Action<GameItem, GameItem> TentacleDropGuardFunc = TentacleDropGuard;
+        static readonly Action<GameItem> TentacleLoadedFunc = OnTentacleLoaded;
+        static readonly ConditionalWeakTable<GameItem, Action<GameItem, GameItem>> TentacleDropPrevious = new ConditionalWeakTable<GameItem, Action<GameItem, GameItem>>();
+        static int refillFrame = -1;
+        static GameItem refillBottle;
 
         static bool hooked;
 
@@ -30,6 +40,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             Register(UnityEngine.Object.FindObjectOfType<ModItemDirectory>());
+            AttachLiveTentacles();
         }
 
         public static void Stop()
@@ -63,7 +74,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             item.SetValue(BaseValue);
             item.unitBaseValue = BaseValue;
             item.EnableManufacturer("solana");
-            item.shortDescription = "比市售费洛蒙更浓的香水。对着当前顾客喷一下，和这位顾客交易的利润 +35%。每过一夜熟成 1 天，满 10 天变成「触及」常识改变信息素。能用 3 次。把触手精液拖到瓶子上可以补满次数，补过之后这瓶不再有价值。两瓶对拖只接受 3 次加 3 次，或 3 次加 6 次；两瓶都是 6 次时不能合并。";
+            item.shortDescription = "比市售费洛蒙更浓的香水。对着当前顾客喷一下，和这位顾客交易的利润 +35%。每过一夜熟成 1 天，满 10 天变成「触及」常识改变信息素。能用 3 次。把触手精液拖到瓶子上可以补满次数，补过之后这瓶不再有价值。把侵蚀性触手拖到瓶子上，或把瓶子拖到触手上，消耗 50 点淫力，当前次数 +1；次数已满或淫力不足则不能，价值不变。两瓶对拖只接受 3 次加 3 次，或 3 次加 6 次；两瓶都是 6 次时不能合并。";
             item.flavorText = "瓶口一开，连自己的名字都会跟着软下来。";
             AudioHelper.InitGlass(item);
             UseCountHelper.InitUseCountItem(item, StartUses, false, false, false, 0, 0);
@@ -158,6 +169,11 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         static bool MayMerge(GameItem source, GameItem target)
         {
+            if (CanTentacleRefill(target, source))
+            {
+                return true;
+            }
+
             return MergeAllowed(source, target);
         }
 
@@ -168,11 +184,22 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return target != null && target.identifier == Id && NeedsRefill(target);
             }
 
+            if (CanTentacleRefill(source, target))
+            {
+                return true;
+            }
+
             return MergeAllowed(source, target);
         }
 
         static void Merge(GameItem source, GameItem target)
         {
+            if (CanTentacleRefill(target, source))
+            {
+                RefillFromTentacle(target, source);
+                return;
+            }
+
             if (!MergeAllowed(source, target))
             {
                 return;
@@ -190,6 +217,12 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         static void Incoming(GameItem source, GameItem target)
         {
+            if (CanTentacleRefill(source, target))
+            {
+                RefillFromTentacle(source, target);
+                return;
+            }
+
             if (source == null || target == null || source.identifier != SemenId || target.identifier != Id || !NeedsRefill(target))
             {
                 return;
@@ -282,6 +315,183 @@ namespace Lewd_Meme_Seedbed_Expansion
         static void OnSemenLoaded(GameItem item)
         {
             AttachSemen(item);
+        }
+
+        // 触手拖到瓶子上时，结算只放在瓶子的 onItemTargetThis。瓶子拖到触手上时，只放在瓶子的 onThisTargetItem。
+        // 这两边不会在同一次拖放里一起调用。触手自己的 onThisTargetItem 不挂充能，避免同一次再加一次。
+        internal static void AttachTentacle(GameItem tentacle)
+        {
+            if (tentacle == null || tentacle.identifier != TentacleId)
+            {
+                return;
+            }
+
+            if (!Listed(tentacle.mayThisTargetItemFunc, TentacleMayFunc))
+            {
+                tentacle.mayThisTargetItemFunc = (Func<GameItem, GameItem, bool>)Delegate.Combine(tentacle.mayThisTargetItemFunc, TentacleMayFunc);
+            }
+
+            if (!Listed(tentacle.canThisTargetItemFunc, TentacleMayFunc))
+            {
+                tentacle.canThisTargetItemFunc = (Func<GameItem, GameItem, bool>)Delegate.Combine(tentacle.canThisTargetItemFunc, TentacleMayFunc);
+            }
+
+            if (!Listed(tentacle.mayItemTargetThisFunc, TentacleDropMayFunc))
+            {
+                tentacle.mayItemTargetThisFunc = (Func<GameItem, GameItem, bool>)Delegate.Combine(tentacle.mayItemTargetThisFunc, TentacleDropMayFunc);
+            }
+
+            if (!Listed(tentacle.canItemTargetThisFunc, TentacleDropMayFunc))
+            {
+                tentacle.canItemTargetThisFunc = (Func<GameItem, GameItem, bool>)Delegate.Combine(tentacle.canItemTargetThisFunc, TentacleDropMayFunc);
+            }
+
+            if (!Listed(tentacle.onItemTargetThisFunc, TentacleDropGuardFunc))
+            {
+                Action<GameItem, GameItem> previous = tentacle.onItemTargetThisFunc;
+                if (previous == null)
+                {
+                    previous = (GameItem _, GameItem _) => { };
+                }
+
+                TentacleDropPrevious.Remove(tentacle);
+                TentacleDropPrevious.Add(tentacle, previous);
+                tentacle.onItemTargetThisFunc = TentacleDropGuardFunc;
+            }
+
+            if (!Listed(tentacle.onLoaded, TentacleLoadedFunc))
+            {
+                tentacle.onLoaded = (Action<GameItem>)Delegate.Combine(tentacle.onLoaded, TentacleLoadedFunc);
+            }
+        }
+
+        static void OnTentacleLoaded(GameItem item)
+        {
+            AttachTentacle(item);
+        }
+
+        static void AttachLiveTentacles()
+        {
+            try
+            {
+                List<GameItem> list = CorruptTentacle.Instances;
+                if (list == null)
+                {
+                    return;
+                }
+
+                for (int i = 0; i < list.Count; i++)
+                {
+                    AttachTentacle(list[i]);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 触手充能挂钩失败: " + ex.Message);
+            }
+        }
+
+        static bool TentacleMay(GameItem self, GameItem target)
+        {
+            return CanTentacleRefill(self, target);
+        }
+
+        static bool TentacleDropMay(GameItem source, GameItem tentacle)
+        {
+            return CanTentacleRefill(tentacle, source);
+        }
+
+        static void TentacleDropGuard(GameItem source, GameItem target)
+        {
+            if (IsPheromone(source) || IsPheromone(target))
+            {
+                return;
+            }
+
+            if (InvokeTentacleDrop(target, source, target))
+            {
+                return;
+            }
+
+            InvokeTentacleDrop(source, source, target);
+        }
+
+        static bool InvokeTentacleDrop(GameItem key, GameItem source, GameItem target)
+        {
+            if (key == null || !TentacleDropPrevious.TryGetValue(key, out Action<GameItem, GameItem> previous))
+            {
+                return false;
+            }
+
+            previous?.Invoke(source, target);
+            return true;
+        }
+
+        static bool IsPheromone(GameItem item)
+        {
+            return item != null && item.identifier == Id;
+        }
+
+        static bool CanTentacleRefill(GameItem tentacle, GameItem bottle)
+        {
+            if (tentacle == null || bottle == null || tentacle.identifier != TentacleId || bottle.identifier != Id)
+            {
+                return false;
+            }
+
+            if (!NeedsRefill(bottle))
+            {
+                return false;
+            }
+
+            try
+            {
+                return CorruptTentacle.GetCharge(tentacle) >= TentacleChargeCost;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        static void RefillFromTentacle(GameItem tentacle, GameItem bottle)
+        {
+            if (!CanTentacleRefill(tentacle, bottle))
+            {
+                return;
+            }
+
+            int now = Time.frameCount;
+            if (now == refillFrame && ReferenceEquals(bottle, refillBottle))
+            {
+                return;
+            }
+
+            int max = Uses(bottle, UseCountHelper.MAX_USE_COUNT_INT);
+            int current = Uses(bottle, UseCountHelper.CURRENT_USE_COUNT_INT);
+            if (current >= max)
+            {
+                return;
+            }
+
+            int charge = CorruptTentacle.GetCharge(tentacle);
+            if (charge < TentacleChargeCost)
+            {
+                return;
+            }
+
+            refillFrame = now;
+            refillBottle = bottle;
+            int next = current + 1;
+            if (next > max)
+            {
+                next = max;
+            }
+
+            UseCountHelper.SetCurrentUseCount(bottle, next);
+            CorruptTentacle.SetCharge(tentacle, charge - TentacleChargeCost);
+            CorruptTentacle.RefreshTooltip(tentacle);
+            // 不改 unitValue / unitBaseValue。这不是精液补满。
         }
 
         static bool Listed(Delegate chain, Delegate handler)
@@ -579,6 +789,16 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             __result = false;
             return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(CorruptTentacle), nameof(CorruptTentacle.Create))]
+    [HarmonyPriority(Priority.Last)]
+    static class OriginPheromoneTentaclePatch
+    {
+        static void Postfix(GameItem __result)
+        {
+            OriginPheromone.AttachTentacle(__result);
         }
     }
 }
