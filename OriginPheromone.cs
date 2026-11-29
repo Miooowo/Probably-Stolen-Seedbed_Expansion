@@ -122,7 +122,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return true;
             }
 
-            return PlayerStore.Instance.currentClientInstance.GetClientBlueprint().perfumeInfluence != 2;
+            return !TradeActive();
         }
 
         static void Spray(GameItem item, GameInventory inventory, SlotMarker slot)
@@ -136,11 +136,19 @@ namespace Lewd_Meme_Seedbed_Expansion
             UseCountHelper.Use(item);
             if (touch)
             {
+                ClearTrade();
                 CommonSense.GrantTouch();
             }
             else
             {
-                PlayerStore.Instance.currentClientInstance.GetClientBlueprint().perfumeInfluence = 2;
+                // 市售费洛蒙是买入 -25%、卖出 +25%，和市场阶段的百分比相加。
+                // 这一喷要的是净交易利润 +35%，所以清掉那一档，只留下面的 ±35%。
+                StoreClient client = CurrentClient();
+                if (client != null && client.perfumeInfluence != 0)
+                {
+                    client.perfumeInfluence = 0;
+                }
+
                 GrantTrade();
             }
 
@@ -399,40 +407,40 @@ namespace Lewd_Meme_Seedbed_Expansion
             try
             {
                 int today = ItemLife.Today();
-                EmporiumEntry entry = EmporiumEntry.Instance;
-                if (today < 0 || entry == null)
+                if (today < 0)
                 {
                     return;
                 }
 
-                AgeRoot(entry.invElement, today);
-                AgeRoot(entry.backInvinvElement, today);
-                AgeRoot(entry.hiddenElement, today);
-                AgeRoot(entry.showcaseElement, today);
-                AgeRoot(entry.frontInvinvElement, today);
+                List<GameItem> owned = ItemLife.AllOwned();
+                if (owned != null)
+                {
+                    for (int i = 0; i < owned.Count; i++)
+                    {
+                        AgeOne(owned[i], today);
+                    }
+                }
+
+                EmporiumEntry entry = EmporiumEntry.Instance;
+                if (entry == null)
+                {
+                    return;
+                }
+
+                List<GameItem> nightly = entry.GetAllItems();
+                if (nightly == null)
+                {
+                    return;
+                }
+
+                for (int i = 0; i < nightly.Count; i++)
+                {
+                    AgeOne(nightly[i], today);
+                }
             }
             catch (Exception ex)
             {
                 Debug.LogWarning("[苗床顾客侵蚀] 费洛蒙熟成失败: " + ex.Message);
-            }
-        }
-
-        static void AgeRoot(GameInventory root, int today)
-        {
-            if (root == null)
-            {
-                return;
-            }
-
-            List<GameItem> items = GraphUtils.FindAllChildrenType<GameItem>(root);
-            if (items == null)
-            {
-                return;
-            }
-
-            for (int i = 0; i < items.Count; i++)
-            {
-                AgeOne(items[i], today);
             }
         }
 
@@ -443,7 +451,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return;
             }
 
-            if (Tag(item, AgeDayTag) == today)
+            if (item.IsTag(AgeDayTag) && Tag(item, AgeDayTag) == today)
             {
                 return;
             }
@@ -466,6 +474,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             item.ModifyTag(TouchTag, state => state.Enable());
             item.name = TouchName;
+            item.shortDescription = "对着当前顾客喷一下，加上常识改变。已经有常识改变的不会再加一次。";
         }
 
         static int Tag(GameItem item, string tag)
