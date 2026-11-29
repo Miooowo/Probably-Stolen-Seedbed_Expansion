@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Lewd_Meme_Seedbed_Expansion
 {
-    // 杰克逊博士苗床：与他买卖、或在他店里消费，每 1000 信用点 1 级，最高 99。
+    // 杰克逊博士苗床：与他买卖、或在他店里消费，每 500 信用点 1 级，最高 99。
     // 每级：从他手里买 -1%，卖给他 +1%。
     static class JacksonTrade
     {
@@ -15,7 +15,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         const string Traded = "JACKSON_TRADED";
         const string BuyId = "jacksonMaidenBuying";
         const string SellId = "jacksonMaidenSelling";
-        public const int Step = 1000;
+        public const int Step = 500;
         public const int MaxLevel = 99;
 
         public static bool IsJackson(StoreClient client)
