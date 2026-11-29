@@ -78,14 +78,14 @@ namespace Lewd_Meme_Seedbed_Expansion
         static GameItem Create()
         {
             GameItem item = ItemDirectory.CreateEmptyItem(Id);
-            item.name = "本源费洛蒙信息素";
+            item.name = Loc.Text("pheromone_name", OriginName);
             ContrabandHelper.InitContrabandItem(item, 3);
             item.SetGameItemType("LUXURY_ITEM");
             item.SetValue(OriginValue);
             item.unitBaseValue = OriginValue;
             item.EnableManufacturer("solana");
-            item.shortDescription = UnagedDescription;
-            item.flavorText = "瓶口一开，连自己的名字都会跟着软下来。";
+            item.shortDescription = Loc.Text("pheromone_description", UnagedDescription);
+            item.flavorText = Loc.Text("pheromone_flavor", OriginFlavor);
             AudioHelper.InitGlass(item);
             UseCountHelper.InitUseCountItem(item, StartUses, false, false, false, 0, 0);
             Bind(item);
@@ -95,14 +95,14 @@ namespace Lewd_Meme_Seedbed_Expansion
         static GameItem CreateTouch()
         {
             GameItem item = ItemDirectory.CreateEmptyItem(TouchId);
-            item.name = TouchName;
+            item.name = Loc.Text("touch_name", TouchName);
             ContrabandHelper.InitContrabandItem(item, 3);
             item.SetGameItemType("LUXURY_ITEM");
             item.SetValue(TouchValue);
             item.unitBaseValue = TouchValue;
             item.EnableManufacturer("solana");
-            item.shortDescription = TouchDescription;
-            item.flavorText = "这一瓶已经不是原来的味道了。";
+            item.shortDescription = Loc.Text("touch_description", TouchDescription);
+            item.flavorText = Loc.Text("touch_flavor", TouchFlavor);
             AudioHelper.InitGlass(item);
             UseCountHelper.InitUseCountItem(item, StartUses, false, false, false, 0, 0);
             Bind(item);
@@ -143,7 +143,9 @@ namespace Lewd_Meme_Seedbed_Expansion
             AdoptBrewAge(item);
             if (item.identifier == Id)
             {
-                item.shortDescription = UnagedDescription;
+                item.name = Loc.Text("pheromone_name", OriginName);
+                item.flavorText = Loc.Text("pheromone_flavor", OriginFlavor);
+                item.shortDescription = Loc.Text("pheromone_description", UnagedDescription);
                 if (item.unitBaseValue == TouchValue)
                 {
                     item.unitBaseValue = OriginValue;
@@ -597,9 +599,12 @@ namespace Lewd_Meme_Seedbed_Expansion
         const string TradeBuyId = "originPheromoneBuying";
         const string TradeSellId = "originPheromoneSelling";
         const int TouchDays = 10;
+        public const string OriginName = "“本源”费洛蒙信息素";
+        const string OriginFlavor = "瓶口一开，连自己的名字都会跟着软下来。";
         public const string TouchName = "「触及」常识改变信息素";
+        const string TouchFlavor = "这一瓶已经不是原来的味道了。";
         const string UnagedDescription = "比市售费洛蒙更浓的香水。对着当前顾客喷一下，和这位顾客交易的利润 +35%。和酿好的酒一样，每过一夜熟成 1 天。放进催陈器时这一天照算，催陈器再额外催陈。满 10 天变成另一件物品「触及」常识改变信息素。能用 3 次。基础价值 300。把触手精液拖到瓶子上可以补满次数，补过之后这瓶不再有价值。两瓶对拖只接受 3 次加 3 次，或 3 次加 6 次；两瓶都是 6 次时不能合并。";
-        const string TouchDescription = "对着当前顾客喷一下，加上常识改变。已经有常识改变的不会再加一次。基础价值 450。把侵蚀性触手拖到瓶子上，或把瓶子拖到触手上，消耗 50 点淫力，当前次数 +1；次数已满或淫力不足则不能，价值不变。";
+        const string TouchDescription = "对着当前顾客喷一下，加上常识改变。已经有常识改变的不会再加一次。把侵蚀性触手拖到瓶子上，或把瓶子拖到触手上，消耗 50 点淫力，当前次数 +1；次数已满或淫力不足则不能，价值不变。";
 
         static StoreClient tradeMarked;
 
@@ -627,7 +632,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("[苗床顾客侵蚀] 本源费洛蒙收购加成失败: " + ex.Message);
+                Debug.LogWarning("[苗床顾客侵蚀] “本源”费洛蒙收购加成失败: " + ex.Message);
             }
         }
 
@@ -658,7 +663,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("[苗床顾客侵蚀] 本源费洛蒙出售加成失败: " + ex.Message);
+                Debug.LogWarning("[苗床顾客侵蚀] “本源”费洛蒙出售加成失败: " + ex.Message);
             }
         }
 
@@ -837,8 +842,9 @@ namespace Lewd_Meme_Seedbed_Expansion
             int max = Uses(item, UseCountHelper.MAX_USE_COUNT_INT);
             item.identifier = TouchId;
             item.ModifyTag(TouchTag, state => state.Enable());
-            item.name = TouchName;
-            item.shortDescription = TouchDescription;
+            item.name = Loc.Text("touch_name", TouchName);
+            item.flavorText = Loc.Text("touch_flavor", TouchFlavor);
+            item.shortDescription = Loc.Text("touch_description", TouchDescription);
             ApplyTouchIcon(item);
             if (item.unitBaseValue > 0)
             {
@@ -874,8 +880,9 @@ namespace Lewd_Meme_Seedbed_Expansion
             feature.identifier = id;
             feature.category = id;
             feature.valueStage = (ItemFeature.ValueStage)1;
-            feature.SetPublicDisplay("本源费洛蒙");
-            feature.SetActualDisplay("本源费洛蒙");
+            string label = Loc.Text("pheromone_name", OriginName);
+            feature.SetPublicDisplay(label);
+            feature.SetActualDisplay(label);
             feature.isFeatureMatch = true;
             feature.SetPreExposedValueMod(percent, true);
             return feature;

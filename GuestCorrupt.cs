@@ -115,7 +115,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                     TentacleApi.GetTrust(item),
                     charge);
                 builder.AddLine(
-                    "侵蚀成功率 " + GuestChance.Format(half),
+                    Loc.Text("erosion_chance", "侵蚀成功率 {0}", GuestChance.Format(half)),
                     true,
                     RenderHandler.ColorPalette.DarkCyan,
                     true,
@@ -141,7 +141,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 if (!string.IsNullOrEmpty(key) && !string.IsNullOrEmpty(item.name))
                 {
                     builder.AddLine(
-                        "顾客：" + item.name,
+                        Loc.Text("maiden_customer", "顾客：{0}", item.name),
                         true,
                         RenderHandler.ColorPalette.LightCyan,
                         true,
@@ -158,7 +158,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 if (item.IsTag(ElectronicMaiden.Marker))
                 {
                     builder.AddLine(
-                        "电子零件 " + ElectronicMaiden.PartsOf(item) + "/" + MaidenOutput.PartsThreshold,
+                        Loc.Text("electronic_parts", "电子零件 {0}/{1}", ElectronicMaiden.PartsOf(item), MaidenOutput.PartsThreshold),
                         true,
                         RenderHandler.ColorPalette.LightOrange,
                         false,
@@ -169,7 +169,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                         (RenderHandler.ColorPalette)(-1),
                         (RenderHandler.ColorPalette)(-1));
                     builder.AddLine(
-                        "神经核心 " + ElectronicMaiden.CoresOf(item) + "/" + MaidenOutput.CoresThreshold,
+                        Loc.Text("neural_cores", "神经核心 {0}/{1}", ElectronicMaiden.CoresOf(item), MaidenOutput.CoresThreshold),
                         true,
                         RenderHandler.ColorPalette.LightOrange,
                         false,
@@ -376,7 +376,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                     ModHelper.SetItemOwnerShip(it, true);
                     if (TentacleBody.PlaceInto(brood, it))
                     {
-                        where = "苗床区";
+                        where = Loc.Text("seedbed_bay", "苗床区");
                         Debug.Log("[苗床顾客侵蚀] 已放进苗床区");
                         return true;
                     }
@@ -536,7 +536,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             {
                 if (augmented)
                 {
-                    pendingFailText = "侵蚀失败，改造体被击杀。";
+                    pendingFailText = Loc.Text("erosion_fail_augment", "侵蚀失败，改造体被击杀。");
                     KillAugmented();
                     return null;
                 }
@@ -544,7 +544,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 bool intimidating = StartingPerk.IsIntimidating();
                 FactionReputation.Add(faction, -FailureCost.ReputationLoss(fed, intimidating));
                 GuestCrime.OnFailure(FailureCost.Crime(fed));
-                pendingFailText = "侵蚀失败，顾客被你吓跑了。";
+                pendingFailText = Loc.Text("erosion_fail_fled", "侵蚀失败，顾客被你吓跑了。");
                 Flee();
                 return null;
             }
@@ -558,7 +558,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                     pendingSuccess = true;
                     pendingFaction = faction;
                     pendingMaiden = listed;
-                    pendingText = "侵蚀成功，拿到了导师正在出售的苗床。";
+                    pendingText = Loc.Text("erosion_success_mentor", "侵蚀成功，拿到了导师正在出售的苗床。");
                     StoreClient mentor = MentorSeedbed.Client();
                     if (mentor != null)
                     {
@@ -573,7 +573,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             GameItem maiden = CopyUnlocked(guest, faction);
             if (maiden == null)
             {
-                ErosionBanner.Show(name + "被触手缠住了，但没能拖走。");
+                ErosionBanner.Show(Loc.Text("erosion_caught", "{0}被触手缠住了，但没能拖走。", name));
                 return null;
             }
 
@@ -601,7 +601,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 pendingSuccess = true;
                 pendingFaction = null;
                 pendingMaiden = maiden;
-                pendingText = "侵蚀成功，沦为电子苗床。";
+                pendingText = Loc.Text("erosion_success_electronic", "侵蚀成功，沦为电子苗床。");
                 BroodSync.MarkCaptured(TentacleApi.GetName(maiden), ItemFactory.GetStr(maiden, "MAIDEN_IDENTITY_KEY"));
                 WriteCaptureLog(maiden, false);
                 return maiden;
@@ -610,7 +610,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             pendingSuccess = true;
             pendingFaction = faction;
             pendingMaiden = maiden;
-            pendingText = "侵蚀成功，顾客沦为了你的苗床。";
+            pendingText = Loc.Text("erosion_success_maiden", "侵蚀成功，顾客沦为了你的苗床。");
             BroodSync.MarkCaptured(TentacleApi.GetName(maiden), ItemFactory.GetStr(maiden, "MAIDEN_IDENTITY_KEY"));
             WriteCaptureLog(maiden, keepDescription);
             return maiden;
@@ -620,7 +620,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             try
             {
-                NpcExtras.WriteCapture(maiden, "商店", "侵蚀性触手");
+                NpcExtras.WriteCapture(maiden, Loc.Text("capture_place", "商店"), Loc.Text("capture_method", "侵蚀性触手"));
                 if (!keepDescription)
                 {
                     TentacleApi.RefreshDescription(maiden);

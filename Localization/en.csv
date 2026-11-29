@@ -1,0 +1,22 @@
+pheromone_name,"Origin" Pheromone
+pheromone_flavor,Once the stopper comes off, even your own name goes soft.
+pheromone_description,A perfume thicker than the shop pheromone. Spray the current customer for +35% profit on trades with them. Like finished wine, it ages 1 day every night. Inside the age accelerator that day still counts, and the accelerator adds extra days on top. After 10 days it becomes the separate item "Touch" Mind-Altering Pheromone. It has 3 uses. Base value 300. Drag tentacle semen onto the bottle to refill its uses; after that refill this bottle has no value. Dragging two bottles together only accepts 3 uses plus 3 uses, or 3 uses plus 6 uses. Two bottles that both have 6 uses cannot be merged.
+touch_name,"Touch" Mind-Altering Pheromone
+touch_flavor,This bottle no longer smells the way it used to.
+touch_description,Spray the current customer to apply Altered Common Sense. It is not applied again if they already have it. Drag an erosive tentacle onto the bottle, or the bottle onto the tentacle, to spend 50 lust and restore 1 current use. If the bottle is full or lust is short, nothing happens. The value does not change.
+common_sense_name,Altered Common Sense
+common_sense_line,Mm... ah... Master... what do you need?
+touch_spoken_line,Mm♥... I feel... my head going strange...
+erosion_chance,Erosion chance {0}
+maiden_customer,Customer: {0}
+electronic_parts,Electronic parts {0}/{1}
+neural_cores,Neural cores {0}/{1}
+seedbed_bay,Seedbed bay
+erosion_fail_augment,Erosion failed. The augment was destroyed.
+erosion_fail_fled,Erosion failed. The customer fled in fear.
+erosion_success_mentor,Erosion succeeded. You received the seedbed the mentor was selling.
+erosion_caught,{0} was caught by the tentacle, but could not be dragged away.
+erosion_success_electronic,Erosion succeeded. They became an electronic seedbed.
+erosion_success_maiden,Erosion succeeded. The customer became your seedbed.
+capture_place,shop
+capture_method,erosive tentacle

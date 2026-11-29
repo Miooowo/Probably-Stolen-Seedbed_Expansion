@@ -9,6 +9,7 @@ namespace Lewd_Meme_Seedbed_Expansion
     {
         public const string Name = "常识改变";
         public const string SpokenLine = "嗯……啊……，请问主人……，有什么需要呢？";
+        public const string TouchLine = "嗯♥……感觉……脑袋变奇怪了……";
         const string BuyId = "commonSenseBuying";
         const string SellId = "commonSenseSelling";
         const int Percent = 35;
@@ -33,7 +34,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 VisitGrid(OnClient);
                 if (fresh)
                 {
-                    Say(client, SpokenLine);
+                    Say(client, Loc.Text("common_sense_line", SpokenLine));
                 }
 
                 Debug.Log("[苗床顾客侵蚀] 常识改变：买入价 -" + Percent + "%，卖出价 +" + Percent + "%，可与香水叠加");
@@ -152,7 +153,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                     Debug.Log("[苗床顾客侵蚀] 常识改变：买入价 -" + Percent + "%，卖出价 +" + Percent + "%，可与香水叠加");
                 }
 
-                Say(client, "嗯♥……感觉……脑袋变奇怪了……");
+                Say(client, Loc.Text("touch_spoken_line", TouchLine));
             }
             catch (Exception ex)
             {
@@ -195,8 +196,9 @@ namespace Lewd_Meme_Seedbed_Expansion
             feature.identifier = id;
             feature.category = id;
             feature.valueStage = (ItemFeature.ValueStage)1;
-            feature.SetPublicDisplay(Name);
-            feature.SetActualDisplay(Name);
+            string label = Loc.Text("common_sense_name", Name);
+            feature.SetPublicDisplay(label);
+            feature.SetActualDisplay(label);
             feature.isFeatureMatch = true;
             feature.SetPreExposedValueMod(percent, true);
             return feature;
