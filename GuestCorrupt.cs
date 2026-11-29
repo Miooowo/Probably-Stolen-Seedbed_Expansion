@@ -68,7 +68,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             registered = false;
         }
 
-        public static void WriteChance(RichTextBuilder builder, GameItem item, GameItem tentacle = null)
+        public static void WriteChance(RichTextBuilder builder, GameItem item, GameItem tentacle = null, bool once = true)
         {
             if (builder == null || item == null)
             {
@@ -83,7 +83,8 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             // 防重复：同一帧内同一物品只追加一次。主游戏里 GameItemElement.GetTooltip / GetTooltipAdvanced
             // 都会调用 ModSourceHelper.CreateTooltip，会走两条路径各写一次，导致重复行。
-            if (chanceItem == item && chanceBuilder == builder && chanceFrame == Time.frameCount)
+            // 拖拽横幅会先清空再重写，不能沿用这次去重。
+            if (once && chanceItem == item && chanceBuilder == builder && chanceFrame == Time.frameCount)
             {
                 return;
             }

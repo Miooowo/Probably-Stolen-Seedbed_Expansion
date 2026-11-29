@@ -161,14 +161,18 @@ namespace Lewd_Meme_Seedbed_Expansion
         }
     }
 
-    [HarmonyPatch(typeof(RichTextGenerator), nameof(RichTextGenerator.UseItemOnOtherItem))]
-    static class DragChancePatch
+    static class DragBanner
     {
-        static bool Prefix(GameItem sourceItem, GameItem targetItem, bool canInsert, RichTextBuilder customBuilder, ref RichText __result)
+        public static bool Prefix(GameItem sourceItem, GameItem targetItem, bool canInsert, RichTextBuilder customBuilder, ref RichText __result, bool insert)
         {
-            if (customBuilder == null || !GuestCorrupt.TryDragGuest(sourceItem, targetItem, out GameItem guest))
+            if (!GuestCorrupt.TryDragGuest(sourceItem, targetItem, out GameItem guest))
             {
                 return true;
+            }
+
+            if (customBuilder == null)
+            {
+                customBuilder = new RichTextBuilder(60);
             }
 
             customBuilder.Clear();
@@ -176,30 +180,50 @@ namespace Lewd_Meme_Seedbed_Expansion
             string onto = targetItem.GetDisplayName(true);
             if (canInsert)
             {
-                if (TooltipUseHelper.HasUseTooltip(sourceItem, targetItem))
+                if (!insert && TooltipUseHelper.HasUseTooltip(sourceItem, targetItem))
                 {
                     TooltipUseHelper.HandleUseTooltip(sourceItem, targetItem, customBuilder);
                 }
                 else
                 {
+                    string key = insert ? "mech_drag_insert_into" : "mech_drag_use_on";
                     customBuilder.Add(
-                        LocHelper.GetLocalizedMechanic("mech_drag_use_on", dragged, "<u>" + onto + "</u>"),
+                        LocHelper.GetLocalizedMechanic(key, dragged, "<u>" + onto + "</u>"),
                         RenderHandler.ColorPalette.LightGreen);
                 }
             }
             else
             {
+                string key = insert ? "mech_drag_cant_insert" : "mech_drag_cant_use_on";
                 customBuilder.Add(
-                    LocHelper.GetLocalizedMechanic("mech_drag_cant_use_on", dragged, onto),
+                    LocHelper.GetLocalizedMechanic(key, dragged, onto),
                     RenderHandler.ColorPalette.Red);
             }
 
             GameItem tentacle = targetItem != null && targetItem.identifier == "corrupt_tentacle" ? targetItem : sourceItem;
             // 成功率另起一行。AddLine 的换行要等下一次写入才进文本，横幅在这里就 Build，所以先断行。
             customBuilder.NextLine();
-            GuestCorrupt.WriteChance(customBuilder, guest, tentacle);
+            GuestCorrupt.WriteChance(customBuilder, guest, tentacle, false);
             __result = customBuilder.Build();
             return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(RichTextGenerator), nameof(RichTextGenerator.InsertItemInOtherItem))]
+    static class DragInsertChancePatch
+    {
+        static bool Prefix(GameItem sourceItem, GameItem targetItem, bool canInsert, RichTextBuilder customBuilder, ref RichText __result)
+        {
+            return DragBanner.Prefix(sourceItem, targetItem, canInsert, customBuilder, ref __result, true);
+        }
+    }
+
+    [HarmonyPatch(typeof(RichTextGenerator), nameof(RichTextGenerator.UseItemOnOtherItem))]
+    static class DragChancePatch
+    {
+        static bool Prefix(GameItem sourceItem, GameItem targetItem, bool canInsert, RichTextBuilder customBuilder, ref RichText __result)
+        {
+            return DragBanner.Prefix(sourceItem, targetItem, canInsert, customBuilder, ref __result, false);
         }
     }
 
