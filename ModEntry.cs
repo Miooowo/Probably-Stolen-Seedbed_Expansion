@@ -10,10 +10,12 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         public void Init(ModManifest manifest)
         {
+            OriginPheromone.Ensure();
         }
 
         public void OnEnable()
         {
+            OriginPheromone.Ensure();
             GuestCorrupt.Register();
             harmony = new Harmony(ModId);
             harmony.UnpatchAll(ModId);
@@ -22,6 +24,7 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         public void OnDisable()
         {
+            OriginPheromone.Stop();
             GuestCorrupt.Unregister();
             if (harmony != null)
             {
