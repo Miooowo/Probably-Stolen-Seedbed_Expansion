@@ -602,7 +602,6 @@ namespace Lewd_Meme_Seedbed_Expansion
                 pendingFaction = null;
                 pendingMaiden = maiden;
                 pendingText = Loc.Text("erosion_success_electronic", "侵蚀成功，沦为电子苗床。");
-                BroodSync.MarkCaptured(TentacleApi.GetName(maiden), ItemFactory.GetStr(maiden, "MAIDEN_IDENTITY_KEY"));
                 WriteCaptureLog(maiden, false);
                 return maiden;
             }
@@ -674,6 +673,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             try
             {
                 GuestBox.Hide();
+                SpecialNpc.Dismiss();
             }
             catch (Exception ex)
             {

@@ -14,27 +14,35 @@ namespace Lewd_Meme_Seedbed_Expansion
         const string SellId = "commonSenseSelling";
         const int Percent = 35;
 
+        static StoreClientInstance markedVisit;
         static StoreClient marked;
         static bool busy;
+
+        static StoreClientInstance pendingSpeechVisit;
+        static StoreClient pendingSpeechClient;
+        static string pendingSpeechLine;
+        static float pendingSpeechNotBefore;
 
         public static void Grant()
         {
             try
             {
-                StoreClient client = Current();
-                if (client == null)
+                StoreClientInstance visit = CurrentVisit();
+                StoreClient client = visit == null ? null : visit.GetClientBlueprint();
+                if (visit == null || client == null)
                 {
                     Debug.LogWarning("[苗床顾客侵蚀] 没有当前顾客，常识改变没有加上");
                     return;
                 }
 
-                bool fresh = !ReferenceEquals(marked, client);
+                bool fresh = !Active();
+                markedVisit = visit;
                 marked = client;
                 Refresh();
                 VisitGrid(OnClient);
                 if (fresh)
                 {
-                    Say(client, Loc.Text("common_sense_line", SpokenLine));
+                    Say(visit, client, Loc.Text("common_sense_line", SpokenLine));
                 }
 
                 Debug.Log("[苗床顾客侵蚀] 常识改变：买入价 -" + Percent + "%，卖出价 +" + Percent + "%，可与香水叠加");
@@ -47,17 +55,25 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         public static void End()
         {
-            if (marked == null || busy)
+            ClearPendingSpeech();
+            if (marked == null && markedVisit == null)
             {
                 return;
             }
 
+            if (busy)
+            {
+                return;
+            }
+
+            markedVisit = null;
             marked = null;
             busy = true;
             try
             {
+                StripCounters();
+                VisitGrid(Strip);
                 Refresh();
-                VisitGrid(OnClient);
             }
             catch (Exception ex)
             {
@@ -66,6 +82,22 @@ namespace Lewd_Meme_Seedbed_Expansion
             finally
             {
                 busy = false;
+            }
+        }
+
+        public static void ClearItem(GameItem item)
+        {
+            if (item == null)
+            {
+                return;
+            }
+
+            try
+            {
+                Strip(item);
+            }
+            catch
+            {
             }
         }
 
@@ -130,16 +162,21 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         public static bool Active()
         {
-            StoreClient client = Current();
-            return client != null && ReferenceEquals(client, marked);
+            StoreClientInstance visit = CurrentVisit();
+            StoreClient client = visit == null ? null : visit.GetClientBlueprint();
+            return visit != null
+                && client != null
+                && ReferenceEquals(visit, markedVisit)
+                && ReferenceEquals(client, marked);
         }
 
         public static void GrantTouch()
         {
             try
             {
-                StoreClient client = Current();
-                if (client == null)
+                StoreClientInstance visit = CurrentVisit();
+                StoreClient client = visit == null ? null : visit.GetClientBlueprint();
+                if (visit == null || client == null)
                 {
                     Debug.LogWarning("[苗床顾客侵蚀] 没有当前顾客，常识改变没有加上");
                     return;
@@ -147,13 +184,14 @@ namespace Lewd_Meme_Seedbed_Expansion
 
                 if (!Active())
                 {
+                    markedVisit = visit;
                     marked = client;
                     Refresh();
                     VisitGrid(OnClient);
                     Debug.Log("[苗床顾客侵蚀] 常识改变：买入价 -" + Percent + "%，卖出价 +" + Percent + "%，可与香水叠加");
                 }
 
-                Say(client, Loc.Text("touch_spoken_line", TouchLine));
+                Say(visit, client, Loc.Text("touch_spoken_line", TouchLine));
             }
             catch (Exception ex)
             {
@@ -161,7 +199,162 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
         }
 
-        static void Say(StoreClient client, string line)
+        public static void OnConversationEnded()
+        {
+            if (pendingSpeechLine == null)
+            {
+                return;
+            }
+
+            // 等待可能挂在上一句的延迟 endAction 执行完毕，避免打断或抢占后续对话。
+            pendingSpeechNotBefore = Math.Max(pendingSpeechNotBefore, Time.unscaledTime + 0.25f);
+        }
+
+        public static void TickPendingSpeech()
+        {
+            if (pendingSpeechLine == null)
+            {
+                return;
+            }
+
+            StoreClientInstance current = CurrentVisit();
+            if (current == null || !ReferenceEquals(current, pendingSpeechVisit))
+            {
+                ClearPendingSpeech();
+                return;
+            }
+
+            if (Time.unscaledTime < pendingSpeechNotBefore)
+            {
+                return;
+            }
+
+            StoreClient client = current.GetClientBlueprint();
+            if (client == null || !ReferenceEquals(client, pendingSpeechClient))
+            {
+                ClearPendingSpeech();
+                return;
+            }
+
+            if (ShouldSuppressSpeech(client))
+            {
+                ClearPendingSpeech();
+                return;
+            }
+
+            if (!CanSpeakNow(current, client))
+            {
+                return;
+            }
+
+            string line = pendingSpeechLine;
+            ClearPendingSpeech();
+            SpeakLowPriority(client, line);
+        }
+
+        static void ClearPendingSpeech()
+        {
+            pendingSpeechVisit = null;
+            pendingSpeechClient = null;
+            pendingSpeechLine = null;
+            pendingSpeechNotBefore = 0f;
+        }
+
+        static bool ShouldSuppressSpeech(StoreClient client)
+        {
+            if (client == null)
+            {
+                return true;
+            }
+
+            if (!client.dismissable)
+            {
+                return true;
+            }
+
+            StoreClient.ClientIntent intent = client.clientIntent;
+            return intent == StoreClient.ClientIntent.RENT
+                || intent == StoreClient.ClientIntent.DIALOGUE
+                || intent == StoreClient.ClientIntent.INSPECTION;
+        }
+
+        static bool CanSpeakNow(StoreClientInstance visit, StoreClient client)
+        {
+            PlayerStore store = PlayerStore.Instance;
+            DialogUIManager ui = DialogUIManager.Instance;
+            StoreUIManager storeUi = StoreUIManager.Instance;
+            if (store == null || ui == null || visit == null || client == null)
+            {
+                return false;
+            }
+
+            if (!ReferenceEquals(store.currentClientInstance, visit))
+            {
+                return false;
+            }
+
+            if (!store.isClientArrived || store.isClientBeingArrested || store.isHandlingShootout)
+            {
+                return false;
+            }
+
+            if (storeUi != null && (storeUi.isAboutToStartMainDialog || storeUi.isShot))
+            {
+                return false;
+            }
+
+            if (client.mainDialogue != null && !client.isMainDialogueStarted)
+            {
+                return false;
+            }
+
+            if (ui.currentDialog != null || ui.HasPausedConversation || ui.isSecMonologuePlaying)
+            {
+                return false;
+            }
+
+            if (ui.dialogChoiceBubbles != null)
+            {
+                for (int i = 0; i < ui.dialogChoiceBubbles.Count; i++)
+                {
+                    DialogChoiceBubble bubble = ui.dialogChoiceBubbles[i];
+                    if (bubble != null && bubble.gameObject != null && bubble.gameObject.activeSelf)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        static void Say(StoreClientInstance visit, StoreClient client, string line)
+        {
+            if (visit == null || client == null || string.IsNullOrEmpty(line))
+            {
+                return;
+            }
+
+            if (ShouldSuppressSpeech(client))
+            {
+                ClearPendingSpeech();
+                return;
+            }
+
+            if (CanSpeakNow(visit, client))
+            {
+                ClearPendingSpeech();
+                SpeakLowPriority(client, line);
+                return;
+            }
+
+            pendingSpeechVisit = visit;
+            pendingSpeechClient = client;
+            pendingSpeechLine = line;
+            pendingSpeechNotBefore = Time.unscaledTime + 0.25f;
+        }
+
+        static void SpeakLowPriority(StoreClient client, string line)
         {
             try
             {
@@ -174,8 +367,8 @@ namespace Lewd_Meme_Seedbed_Expansion
                 string speaker = string.IsNullOrEmpty(client.displayName) ? "CLIENT" : client.displayName;
                 Dialogue dialogue = new Dialogue();
                 dialogue.SetText(speaker, line);
-                dialogue.priority = Dialogue.IMPORTANT_PRIORITY;
-                ui.StartDialogue(dialogue, true);
+                dialogue.priority = Dialogue.REACTION_PRIORITY;
+                ui.StartDialogue(dialogue, false);
             }
             catch (Exception ex)
             {
@@ -183,16 +376,18 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
         }
 
-        static StoreClient Current()
+        static StoreClientInstance CurrentVisit()
         {
             PlayerStore store = PlayerStore.Instance;
-            StoreClientInstance visit = store == null ? null : store.currentClientInstance;
-            return visit == null ? null : visit.GetClientBlueprint();
+            return store == null ? null : store.currentClientInstance;
         }
 
         static ItemFeature Make(string id, int percent)
         {
-            ItemFeature feature = new ItemFeature();
+            ItemFeature.FeatureType type = percent < 0
+                ? ItemFeature.FeatureType.TemporaryBuying
+                : ItemFeature.FeatureType.TemporarySelling;
+            ItemFeature feature = new ItemFeature(type);
             feature.identifier = id;
             feature.category = id;
             feature.valueStage = (ItemFeature.ValueStage)1;
@@ -206,8 +401,47 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         static void Strip(GameItem item)
         {
+            if (item == null)
+            {
+                return;
+            }
+
             item.RemoveFeatureByCategory(BuyId);
             item.RemoveFeatureByCategory(SellId);
+        }
+
+        static void StripCounters()
+        {
+            EmporiumEntry entry = EmporiumEntry.Instance;
+            if (entry == null)
+            {
+                return;
+            }
+
+            StripInventory(entry.frontInvinvElement);
+            StripInventory(entry.backInvinvElement);
+        }
+
+        static void StripInventory(GameInventory inventory)
+        {
+            if (inventory == null || inventory.childItems == null)
+            {
+                return;
+            }
+
+            var copy = new List<GameItem>();
+            foreach (object entry in (IEnumerable)inventory.childItems)
+            {
+                if (entry is GameItem item)
+                {
+                    copy.Add(item);
+                }
+            }
+
+            for (int i = 0; i < copy.Count; i++)
+            {
+                Strip(copy[i]);
+            }
         }
 
         static void Refresh()

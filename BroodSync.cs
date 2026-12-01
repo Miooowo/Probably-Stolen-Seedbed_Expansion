@@ -269,8 +269,12 @@ namespace Lewd_Meme_Seedbed_Expansion
 						{
 							continue;
 						}
+						if (it.IsTag(ElectronicMaiden.Marker))
+						{
+							continue;
+						}
 						string key = ItemFactory.GetStr(it, "MAIDEN_IDENTITY_KEY");
-						if (string.IsNullOrEmpty(key))
+						if (string.IsNullOrEmpty(key) || key == AugmentSupport.IdentityKey)
 						{
 							continue;
 						}
@@ -339,14 +343,13 @@ namespace Lewd_Meme_Seedbed_Expansion
 			try
 			{
 				string name = ItemFactory.GetStr(__result, "MAIDEN_NAME");
-				if (BroodSync.IsHeld(name))
+				if (!__result.IsTag("MAIDEN_AUGMENTED") && BroodSync.IsHeld(name))
 				{
 					__result.ModifyTag("ALREADY_CAPTURED", delegate(TagState s)
 					{
 						s.Enable();
 					}, false);
 					Debug.Log("[苗床顾客侵蚀] 已捕获顾客再来: " + name + "（标记禁止再抓）");
-					CommonSense.Grant();
 				}
 			}
 			catch (Exception ex)

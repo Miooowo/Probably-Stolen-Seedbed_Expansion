@@ -54,15 +54,20 @@ namespace Lewd_Meme_Seedbed_Expansion
             return JacksonTrade.IsJackson(client) || MentorSeedbed.Is(client);
         }
 
+        public static bool ShouldShow(StoreClient client)
+        {
+            return IsSpecial(client) || AugmentSupport.IsVanillaAug(client);
+        }
+
         public static void Show(StoreClient client)
         {
-            if (client == null || !IsSpecial(client))
+            if (client == null || !ShouldShow(client))
             {
                 Dismiss();
                 return;
             }
 
-            string id = (client.identifier ?? "") + "|" + (client.displayName ?? "");
+            string id = (client.identifier ?? "") + "|" + (client.displayName ?? "") + "|" + (client.spriteName ?? "");
             if (card != null && window != null && shownId == id)
             {
                 try
@@ -89,21 +94,28 @@ namespace Lewd_Meme_Seedbed_Expansion
                 }
 
                 string name = string.IsNullOrEmpty(client.displayName) ? client.identifier : client.displayName;
+                bool isAug = client.isAug;
                 made.name = name;
-                made.shortDescription = "特殊客人";
+                made.shortDescription = isAug ? AugmentSupport.IdentityKey : "特殊客人";
                 ItemFactory.SetStr(made, "MAIDEN_NAME", name);
-                ItemFactory.SetStr(made, "MAIDEN_IDENTITY", name);
-                ItemFactory.SetStr(made, "MAIDEN_IDENTITY_KEY", IdentityKey(client, name));
+                ItemFactory.SetStr(made, "MAIDEN_IDENTITY", isAug ? AugmentSupport.IdentityKey : name);
+                ItemFactory.SetStr(made, "MAIDEN_IDENTITY_KEY", isAug ? AugmentSupport.IdentityKey : IdentityKey(client, name));
                 ItemFactory.SetStr(made, "MAIDEN_FACTION", FactionOf(client));
                 ItemFactory.SetStr(made, "MAIDEN_JOB", JobOf(client));
                 made.EnableTag(Marker);
                 made.EnableTag("LOCKED_TAG");
+                if (isAug)
+                {
+                    made.EnableTag("MAIDEN_AUGMENTED");
+                    TryApplyAugPortrait(made, client);
+                }
+
                 if (JacksonTrade.IsJackson(client))
                 {
                     made.EnableTag(JacksonTrade.Marker);
                 }
 
-                if (BroodSync.IsHeld(name))
+                if (!isAug && BroodSync.IsHeld(name))
                 {
                     made.EnableTag("ALREADY_CAPTURED");
                 }
@@ -115,12 +127,49 @@ namespace Lewd_Meme_Seedbed_Expansion
                 window.Center();
                 window.Show();
                 card = made;
-                Debug.Log("[苗床顾客侵蚀] 特殊客人可侵蚀: " + name);
+                Debug.Log("[苗床顾客侵蚀] " + (isAug ? "改造体可侵蚀: " : "特殊客人可侵蚀: ") + name);
             }
             catch (Exception ex)
             {
                 Debug.LogWarning("[苗床顾客侵蚀] 特殊客人卡片失败: " + ex.Message);
                 Dismiss();
+            }
+        }
+
+        static void TryApplyAugPortrait(GameItem made, StoreClient client)
+        {
+            if (made == null || client == null)
+            {
+                return;
+            }
+
+            try
+            {
+                string face = client.spriteName;
+                if (string.IsNullOrEmpty(face))
+                {
+                    face = client.GetSprite();
+                }
+
+                if (string.IsNullOrEmpty(face))
+                {
+                    return;
+                }
+
+                string injected = face.IndexOf(':') < 0
+                    ? SpriteInjector.InjectPortraitFromName(face, 64, 64)
+                    : SpriteInjector.InjectPortraitTrimmed(face, 64, 64);
+                if (!string.IsNullOrEmpty(injected))
+                {
+                    made.SetSpriteAndShapeFromMod("lewd_meme", injected);
+                    made.SetShape(ItemFactory.RectShape(4, 4));
+                }
+
+                ItemFactory.SetStr(made, "MAIDEN_SPRITE_SRC", face);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 改造体卡片立绘设置失败: " + ex.Message);
             }
         }
 
@@ -274,7 +323,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 Debug.LogWarning("[苗床顾客侵蚀] 读取特殊客人失败: " + ex.Message);
             }
 
-            if (client == null || GuestBox.CurrentItem != null || !SpecialNpc.IsSpecial(client))
+            if (client == null || GuestBox.CurrentItem != null || !SpecialNpc.ShouldShow(client))
             {
                 SpecialNpc.Dismiss();
                 JacksonTrade.ApplyCounters();

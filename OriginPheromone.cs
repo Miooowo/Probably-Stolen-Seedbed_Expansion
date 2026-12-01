@@ -693,7 +693,9 @@ namespace Lewd_Meme_Seedbed_Expansion
         const string UnagedDescription = "比市售费洛蒙更浓的香水。对着当前顾客喷一下，和这位顾客交易的利润 +35%。\n和酿好的酒一样，每过一夜熟成 1 天。放进催陈器时这一天照算，催陈器再额外催陈。\n满 10 天变成另一件物品「触及」常识改变信息素。能用 3 次。基础价值 300。\n把触手精液拖到瓶子上可以补满次数，补过之后这瓶不再有价值。\n两瓶对拖只接受 3 次加 3 次，或 3 次加 6 次；两瓶都是 6 次时不能合并。";
         const string TouchDescription = "对着当前顾客喷一下，加上常识改变。已经有常识改变的不会再加一次。\n把侵蚀性触手拖到瓶子上，或把瓶子拖到触手上，消耗 50 点淫力，当前次数 +1。\n次数已满或淫力不足则不能，价值不变。";
 
+        static StoreClientInstance tradeMarkedVisit;
         static StoreClient tradeMarked;
+        static bool tradeBusy;
 
         public static void OnTradeClient(GameItem item)
         {
@@ -756,24 +758,56 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         public static void ClearTrade()
         {
-            if (tradeMarked == null)
+            if ((tradeMarked == null && tradeMarkedVisit == null) || tradeBusy)
             {
                 return;
             }
 
+            tradeMarkedVisit = null;
             tradeMarked = null;
-            RefreshTrade();
-            VisitClient(OnTradeClient);
+            tradeBusy = true;
+            try
+            {
+                StripTradeCounters();
+                VisitClient(StripTrade);
+                RefreshTrade();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] “本源”费洛蒙清除失败: " + ex.Message);
+            }
+            finally
+            {
+                tradeBusy = false;
+            }
+        }
+
+        public static void ClearItem(GameItem item)
+        {
+            if (item == null)
+            {
+                return;
+            }
+
+            try
+            {
+                StripTrade(item);
+            }
+            catch
+            {
+            }
         }
 
         static void GrantTrade()
         {
-            StoreClient client = CurrentClient();
-            if (client == null)
+            StoreClientInstance visit = CurrentVisit();
+            StoreClient client = visit == null ? null : visit.GetClientBlueprint();
+            if (visit == null || client == null)
             {
                 return;
             }
 
+            tradeMarkedVisit = visit;
             tradeMarked = client;
             RefreshTrade();
             VisitClient(OnTradeClient);
@@ -781,8 +815,12 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         static bool TradeActive()
         {
-            StoreClient client = CurrentClient();
-            return client != null && ReferenceEquals(client, tradeMarked);
+            StoreClientInstance visit = CurrentVisit();
+            StoreClient client = visit == null ? null : visit.GetClientBlueprint();
+            return visit != null
+                && client != null
+                && ReferenceEquals(visit, tradeMarkedVisit)
+                && ReferenceEquals(client, tradeMarked);
         }
 
         static void AdoptBrewAge(GameItem item)
@@ -964,7 +1002,10 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         static ItemFeature MakeTrade(string id, int percent)
         {
-            ItemFeature feature = new ItemFeature();
+            ItemFeature.FeatureType type = percent < 0
+                ? ItemFeature.FeatureType.TemporaryBuying
+                : ItemFeature.FeatureType.TemporarySelling;
+            ItemFeature feature = new ItemFeature(type);
             feature.identifier = id;
             feature.category = id;
             feature.valueStage = (ItemFeature.ValueStage)1;
@@ -978,8 +1019,47 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         static void StripTrade(GameItem item)
         {
+            if (item == null)
+            {
+                return;
+            }
+
             item.RemoveFeatureByCategory(TradeBuyId);
             item.RemoveFeatureByCategory(TradeSellId);
+        }
+
+        static void StripTradeCounters()
+        {
+            EmporiumEntry entry = EmporiumEntry.Instance;
+            if (entry == null)
+            {
+                return;
+            }
+
+            StripTradeInventory(entry.frontInvinvElement);
+            StripTradeInventory(entry.backInvinvElement);
+        }
+
+        static void StripTradeInventory(GameInventory inventory)
+        {
+            if (inventory == null || inventory.childItems == null)
+            {
+                return;
+            }
+
+            var copy = new List<GameItem>();
+            foreach (object entry in inventory.childItems)
+            {
+                if (entry is GameItem item)
+                {
+                    copy.Add(item);
+                }
+            }
+
+            for (int i = 0; i < copy.Count; i++)
+            {
+                StripTrade(copy[i]);
+            }
         }
 
         static void RefreshTrade()
@@ -990,10 +1070,15 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
         }
 
-        static StoreClient CurrentClient()
+        static StoreClientInstance CurrentVisit()
         {
             PlayerStore store = PlayerStore.Instance;
-            StoreClientInstance visit = store == null ? null : store.currentClientInstance;
+            return store == null ? null : store.currentClientInstance;
+        }
+
+        static StoreClient CurrentClient()
+        {
+            StoreClientInstance visit = CurrentVisit();
             return visit == null ? null : visit.GetClientBlueprint();
         }
 

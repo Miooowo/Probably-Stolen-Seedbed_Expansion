@@ -134,6 +134,104 @@ namespace Lewd_Meme_Seedbed_Expansion
         }
     }
 
+    [HarmonyPatch(typeof(StoreUIManager), nameof(StoreUIManager.HideClient))]
+    static class CommonSenseHideClientPatch
+    {
+        static void Postfix()
+        {
+            CommonSense.End();
+            OriginPheromone.ClearTrade();
+        }
+    }
+
+    [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.GetNextClient))]
+    static class CommonSenseNextClientPatch
+    {
+        static void Prefix()
+        {
+            CommonSense.End();
+            OriginPheromone.ClearTrade();
+        }
+    }
+
+    [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.EndNight))]
+    static class CommonSenseEndNightPatch
+    {
+        static void Prefix()
+        {
+            CommonSense.End();
+            OriginPheromone.ClearTrade();
+        }
+    }
+
+    [HarmonyPatch(typeof(MapUIManager), nameof(MapUIManager.DeactivateClientOutsideStore))]
+    static class CommonSenseOutsideStoreClosePatch
+    {
+        static void Postfix()
+        {
+            CommonSense.End();
+            OriginPheromone.ClearTrade();
+        }
+    }
+
+    [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.RemovedItemToClientArea))]
+    static class CommonSenseRemoveClientItemPatch
+    {
+        static void Postfix(GameItem gameItem)
+        {
+            CommonSense.ClearItem(gameItem);
+            OriginPheromone.ClearItem(gameItem);
+        }
+    }
+
+    [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.RemovedItemToWeightedArea))]
+    static class CommonSenseRemoveWeightedItemPatch
+    {
+        static void Postfix(GameItem gameItem)
+        {
+            CommonSense.ClearItem(gameItem);
+            OriginPheromone.ClearItem(gameItem);
+        }
+    }
+
+    [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.BuyItem))]
+    static class CommonSenseBuyItemPatch
+    {
+        static void Postfix(GameItem item)
+        {
+            CommonSense.ClearItem(item);
+            OriginPheromone.ClearItem(item);
+        }
+    }
+
+    [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.SellItem))]
+    static class CommonSenseSellItemPatch
+    {
+        static void Postfix(GameItem item)
+        {
+            CommonSense.ClearItem(item);
+            OriginPheromone.ClearItem(item);
+        }
+    }
+
+    [HarmonyPatch(typeof(DialogUIManager), nameof(DialogUIManager.EndConversation))]
+    static class CommonSenseDialogEndPatch
+    {
+        static void Postfix()
+        {
+            CommonSense.OnConversationEnded();
+        }
+    }
+
+    [HarmonyPatch(typeof(StoreUIManager), "Update")]
+    static class CommonSenseSpeechTickPatch
+    {
+        static void Postfix()
+        {
+            CommonSense.TickPendingSpeech();
+        }
+    }
+
     [HarmonyPatch(typeof(TentacleBody), "NightlyTick")]
     [HarmonyPriority(Priority.Last)]
     static class ElectronicMaidenSettlePatch
