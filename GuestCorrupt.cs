@@ -106,8 +106,8 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             try
             {
-                int charge = tentacle == null ? 0 : CorruptTentacle.GetCharge(tentacle);
-                int half = GuestChance.Of(
+                int charge = tentacle == null ? -1 : CorruptTentacle.GetCharge(tentacle);
+                int chance = GuestChance.Of(
                     FactionReputation.Get(TentacleApi.GetFaction(item)),
                     TentacleApi.GetAffection(item),
                     HealthData.GetLuck(),
@@ -115,7 +115,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                     TentacleApi.GetTrust(item),
                     charge);
                 builder.AddLine(
-                    Loc.Text("erosion_chance", "侵蚀成功率 {0}", GuestChance.Format(half)),
+                    Loc.Text("erosion_chance", "侵蚀成功率 {0}", GuestChance.Format(chance)),
                     true,
                     RenderHandler.ColorPalette.DarkCyan,
                     true,
@@ -331,34 +331,17 @@ namespace Lewd_Meme_Seedbed_Expansion
             realCharge = tentacle == null ? -1 : CorruptTentacle.GetCharge(tentacle);
         }
 
-        public static void LiftGuestCharge(GameItem tentacle, GameItem target)
+        public static void ClearTentacleNote()
         {
-            if (tentacle == null || realCharge >= 100 || !IsCurrentGuest(target))
-            {
-                return;
-            }
-
-            CorruptTentacle.SetCharge(tentacle, 100);
+            realCharge = -1;
+            pendingTentacle = null;
         }
 
-        public static void RestoreGuestCharge(GameItem tentacle, bool spent)
+        public static void ClearPending()
         {
-            int saved = realCharge;
+            pendingSuccess = false;
             realCharge = -1;
-            if (saved < 0 || saved >= 100 || spent || tentacle == null)
-            {
-                return;
-            }
-
-            try
-            {
-                CorruptTentacle.SetCharge(tentacle, saved);
-                CorruptTentacle.RefreshTooltip(tentacle);
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning("[苗床顾客侵蚀] 恢复淫力失败: " + ex.Message);
-            }
+            ClearDelivery();
         }
 
         public static bool TryClaimBrood(GameItem it, out string where)
@@ -529,7 +512,12 @@ namespace Lewd_Meme_Seedbed_Expansion
             int affection = TentacleApi.GetAffection(guest);
             int luck = HealthData.GetLuck();
             int trust = TentacleApi.GetTrust(guest);
-            int charge = realCharge >= 0 ? realCharge : 0;
+            int charge = realCharge >= 0 ? realCharge : (pendingTentacle == null ? 0 : CorruptTentacle.GetCharge(pendingTentacle));
+            if (!GuestChance.CanCorrupt(charge))
+            {
+                return null;
+            }
+
             int chance = GuestChance.Of(FactionReputation.Get(faction), affection, luck, fed, trust, charge);
             int roll = UnityEngine.Random.Range(0, GuestChance.Full);
             if (!GuestChance.Succeeds(chance, roll))

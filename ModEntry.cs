@@ -20,6 +20,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             harmony = new Harmony(ModId);
             harmony.UnpatchAll(ModId);
             harmony.PatchAll(typeof(ModEntry).Assembly);
+            TentacleEvolution.RefreshAllLive();
         }
 
         public void OnDisable()

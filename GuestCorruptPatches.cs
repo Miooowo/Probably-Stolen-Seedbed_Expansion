@@ -26,16 +26,61 @@ namespace Lewd_Meme_Seedbed_Expansion
     [HarmonyPatch(typeof(CorruptTentacle), "TryCorrupt")]
     static class FleeAfterSuccessPatch
     {
-        static void Prefix(GameItem tentacle, GameItem target)
+        static bool Prefix(GameItem tentacle, GameItem target, ref bool __result)
         {
+            if (GuestCorrupt.IsCurrentGuest(target))
+            {
+                int charge = tentacle == null ? 0 : CorruptTentacle.GetCharge(tentacle);
+                if (!GuestChance.CanCorrupt(charge))
+                {
+                    GuestCorrupt.ClearPending();
+                    ErosionBanner.Show(Loc.Text(
+                        "erosion_need_lust",
+                        "淫力不足（{0} / 100），需要淫力满 100 才能侵蚀。",
+                        charge));
+                    __result = false;
+                    return false;
+                }
+            }
+
             GuestCorrupt.NoteTentacle(tentacle);
-            GuestCorrupt.LiftGuestCharge(tentacle, target);
+            return true;
         }
 
         static void Postfix(GameItem tentacle, bool __result)
         {
-            GuestCorrupt.RestoreGuestCharge(tentacle, __result);
+            if (__result && TentacleEvolution.IsTentacle(tentacle))
+            {
+                TentacleEvolution.OnCorruptSuccess(tentacle);
+            }
+
             GuestCorrupt.FinishDelivery(tentacle, __result);
+            if (__result && TentacleEvolution.IsTentacle(tentacle))
+            {
+                CorruptTentacle.RefreshTooltip(tentacle);
+            }
+
+            GuestCorrupt.ClearTentacleNote();
+        }
+    }
+
+    [HarmonyPatch(typeof(GameItem), nameof(GameItem.TryFindOneValidInventorySlot))]
+    static class PreventUnderchargedGuestInsertPatch
+    {
+        static bool Prefix(GameItem __instance, GameItem item, ref SlotMarker __result)
+        {
+            if (__instance == null || !TentacleEvolution.IsTentacle(__instance) || !GuestCorrupt.IsCurrentGuest(item))
+            {
+                return true;
+            }
+
+            if (item.IsTag("ALREADY_CAPTURED") || !GuestChance.CanCorrupt(CorruptTentacle.GetCharge(__instance)))
+            {
+                __result = null;
+                return false;
+            }
+
+            return true;
         }
     }
 
@@ -281,7 +326,13 @@ namespace Lewd_Meme_Seedbed_Expansion
             customBuilder.Clear();
             string dragged = sourceItem.GetDisplayName(true);
             string onto = targetItem.GetDisplayName(true);
-            if (canInsert)
+            GameItem tentacle = targetItem != null && TentacleEvolution.IsTentacle(targetItem) ? targetItem : sourceItem;
+            int charge = tentacle == null ? 0 : CorruptTentacle.GetCharge(tentacle);
+            bool captured = guest.IsTag("ALREADY_CAPTURED");
+            bool enoughLust = GuestChance.CanCorrupt(charge);
+            bool allowed = canInsert && !captured && enoughLust;
+
+            if (allowed)
             {
                 if (!insert && TooltipUseHelper.HasUseTooltip(sourceItem, targetItem))
                 {
@@ -303,10 +354,30 @@ namespace Lewd_Meme_Seedbed_Expansion
                     RenderHandler.ColorPalette.Red);
             }
 
-            GameItem tentacle = targetItem != null && targetItem.identifier == "corrupt_tentacle" ? targetItem : sourceItem;
-            // 成功率另起一行。AddLine 的换行要等下一次写入才进文本，横幅在这里就 Build，所以先断行。
-            customBuilder.NextLine();
-            GuestCorrupt.WriteChance(customBuilder, guest, tentacle, false);
+            if (!captured)
+            {
+                // 成功率或淫力不足提示另起一行。AddLine 的换行要等下一次写入才进文本，横幅在这里就 Build，所以先断行。
+                customBuilder.NextLine();
+                if (enoughLust)
+                {
+                    GuestCorrupt.WriteChance(customBuilder, guest, tentacle, false);
+                }
+                else
+                {
+                    customBuilder.AddLine(
+                        Loc.Text("erosion_need_lust_hint", "淫力不足（{0} / 100），需要淫力满 100 才能侵蚀", charge),
+                        true,
+                        RenderHandler.ColorPalette.Red,
+                        true,
+                        false,
+                        false,
+                        false,
+                        (RenderHandler.ColorPalette)(-1),
+                        (RenderHandler.ColorPalette)(-1),
+                        (RenderHandler.ColorPalette)(-1));
+                }
+            }
+
             __result = customBuilder.Build();
             return false;
         }
@@ -365,7 +436,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             int raw = ItemFactory.GetInt(it, "TENTACLE_CHARGE");
-            __result = raw < 0 ? 0 : raw;
+            __result = TentacleEvolution.ClampCharge(it, raw);
             return false;
         }
     }
@@ -377,12 +448,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             if (it != null)
             {
-                if (v < 0)
-                {
-                    v = 0;
-                }
-
-                ItemFactory.SetInt(it, "TENTACLE_CHARGE", v);
+                ItemFactory.SetInt(it, "TENTACLE_CHARGE", TentacleEvolution.ClampCharge(it, v));
             }
 
             return false;
@@ -399,12 +465,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return false;
             }
 
-            int next = CorruptTentacle.GetCharge(tentacle) + v;
-            if (next < 0)
-            {
-                next = 0;
-            }
-
+            int next = TentacleEvolution.ClampCharge(tentacle, CorruptTentacle.GetCharge(tentacle) + v);
             CorruptTentacle.SetCharge(tentacle, next);
             return false;
         }
@@ -444,8 +505,13 @@ namespace Lewd_Meme_Seedbed_Expansion
 
                 try
                 {
-                    CorruptTentacle.SetCharge(tentacle, CorruptTentacle.GetCharge(tentacle) + 10);
-                    CorruptTentacle.RefreshTooltip(tentacle);
+                    int charge = CorruptTentacle.GetCharge(tentacle);
+                    int gain = TentacleLustRules.RechargeGain(charge, CorruptTentacle.DAILY_RECHARGE, TentacleEvolution.GetCount(tentacle));
+                    if (gain > 0)
+                    {
+                        CorruptTentacle.SetCharge(tentacle, charge + gain);
+                        CorruptTentacle.RefreshTooltip(tentacle);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -465,7 +531,7 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         static bool Prefix(GameItem tentacle, GameItem semen, ref bool __result)
         {
-            if (tentacle == null || tentacle.identifier != "corrupt_tentacle")
+            if (tentacle == null || !TentacleEvolution.IsTentacle(tentacle))
             {
                 __result = false;
                 return false;
@@ -486,10 +552,25 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             try
             {
-                CorruptTentacle.SetCharge(tentacle, CorruptTentacle.GetCharge(tentacle) + 10);
-                CorruptTentacle.RefreshTooltip(tentacle);
                 int charge = CorruptTentacle.GetCharge(tentacle);
-                Toast.Show("在苗床的子宫中呆了一晚上，并且混合了淫水的触手精液充满了淫力，被侵蚀性触手重新吸收，淫力 +10（" + charge + "）");
+                int max = TentacleEvolution.MaxCharge(tentacle);
+                int gain = TentacleLustRules.RechargeGain(charge, CorruptTentacle.SEMEN_CHARGE, TentacleEvolution.GetCount(tentacle));
+                if (gain <= 0)
+                {
+                    Toast.Show(Loc.Text("tentacle_charge_full", "侵蚀性触手已经饱满勃起，快控制去侵蚀物品。"));
+                    __result = false;
+                    return false;
+                }
+
+                CorruptTentacle.SetCharge(tentacle, charge + gain);
+                CorruptTentacle.RefreshTooltip(tentacle);
+                int after = CorruptTentacle.GetCharge(tentacle);
+                Toast.Show(Loc.Text(
+                    "tentacle_semen_absorbed",
+                    "在苗床的子宫中呆了一晚上，并且混合了淫水的触手精液充满了淫力，被侵蚀性触手重新吸收，淫力 +{0}（{1}/{2}）",
+                    gain,
+                    after,
+                    max));
                 __result = true;
             }
             catch (Exception ex)
@@ -498,6 +579,190 @@ namespace Lewd_Meme_Seedbed_Expansion
                 __result = false;
             }
 
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(CorruptTentacle), nameof(CorruptTentacle.OnMilkUsed))]
+    static class ChargeMilkPatch
+    {
+        static int frame = -1;
+        static readonly HashSet<GameItem> used = new HashSet<GameItem>();
+
+        static bool Prefix(GameItem tentacle, GameItem milk, ref bool __result)
+        {
+            if (tentacle == null || !TentacleEvolution.IsTentacle(tentacle))
+            {
+                __result = false;
+                return false;
+            }
+
+            int now = Time.frameCount;
+            if (now != frame)
+            {
+                frame = now;
+                used.Clear();
+            }
+
+            if (milk != null && !used.Add(milk))
+            {
+                __result = false;
+                return false;
+            }
+
+            try
+            {
+                int charge = CorruptTentacle.GetCharge(tentacle);
+                int max = TentacleEvolution.MaxCharge(tentacle);
+                int gain = TentacleLustRules.RechargeGain(charge, CorruptTentacle.MilkCharge(milk), TentacleEvolution.GetCount(tentacle));
+                if (gain <= 0)
+                {
+                    Toast.Show(Loc.Text("tentacle_charge_full", "侵蚀性触手已经饱满勃起，快控制去侵蚀物品。"));
+                    __result = false;
+                    return false;
+                }
+
+                CorruptTentacle.SetCharge(tentacle, charge + gain);
+                CorruptTentacle.RefreshTooltip(tentacle);
+                int after = CorruptTentacle.GetCharge(tentacle);
+                Toast.Show(Loc.Text(
+                    "tentacle_milk_absorbed",
+                    "乳汁顺着触手渗进去，淫力 +{0}（{1}/{2}）",
+                    gain,
+                    after,
+                    max));
+                __result = true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 乳汁充能失败: " + ex.Message);
+                __result = false;
+            }
+
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(CorruptTentacle), "DoRecharge")]
+    static class ChargeWindowRechargePatch
+    {
+        static bool Prefix(GameItem tentacle)
+        {
+            if (!TentacleEvolution.IsTentacle(tentacle))
+            {
+                return true;
+            }
+
+            string title = Loc.Text("tentacle_recharge_title", "充能");
+            List<GameGridInventory> grids = CorruptTentacle.GridsOf(tentacle);
+            if (grids == null || grids.Count <= 0)
+            {
+                Toast.Show(Loc.Text("tentacle_window_not_ready", "窗口还没准备好。"), title);
+                return false;
+            }
+
+            GameGridInventory pending = grids[0];
+            if (pending == null || pending.childItems == null)
+            {
+                Toast.Show(Loc.Text("tentacle_recharge_empty", "待侵蚀区是空的。"), title);
+                return false;
+            }
+
+            int max = TentacleEvolution.MaxCharge(tentacle);
+            int charge = CorruptTentacle.GetCharge(tentacle);
+            if (charge >= max)
+            {
+                Toast.Show(Loc.Text("tentacle_recharge_full", "淫力已经满了。"), title);
+                return false;
+            }
+
+            int gained = 0;
+            int count = 0;
+            GameItem[] items = pending.childItems.ToArray();
+            for (int i = 0; i < items.Length; i++)
+            {
+                GameItem item = items[i];
+                if (item == null)
+                {
+                    continue;
+                }
+
+                if (charge + gained >= max)
+                {
+                    break;
+                }
+
+                try
+                {
+                    int add = 0;
+                    if (CorruptTentacle.IsSemenItem(item))
+                    {
+                        add = CorruptTentacle.SEMEN_CHARGE;
+                    }
+                    else if (CorruptTentacle.IsMilkItem(item))
+                    {
+                        add = CorruptTentacle.MilkCharge(item);
+                    }
+                    else
+                    {
+                        continue;
+                    }
+
+                    item.Destroy();
+                    gained += add;
+                    count++;
+                }
+                catch
+                {
+                }
+            }
+
+            if (gained <= 0)
+            {
+                Toast.Show(Loc.Text("tentacle_recharge_none", "待侵蚀区里没有能充能的东西。"), title);
+                return false;
+            }
+
+            CorruptTentacle.SetCharge(tentacle, charge + gained);
+            CorruptTentacle.RefreshTooltip(tentacle);
+            int after = CorruptTentacle.GetCharge(tentacle);
+            Toast.Show(Loc.Text(
+                "tentacle_recharge_done",
+                "吞下 {0} 份材料。\n淫力 {1} → {2} / {3}",
+                count,
+                charge,
+                after,
+                max), title);
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(CorruptTentacle), nameof(CorruptTentacle.RefreshTooltip))]
+    static class TentacleDescriptionPatch
+    {
+        static bool Prefix(GameItem it)
+        {
+            if (!TentacleEvolution.IsTentacle(it))
+            {
+                return true;
+            }
+
+            TentacleEvolution.RefreshDescription(it);
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(MaidenTooltip), "OnTooltip")]
+    static class TentacleTooltipPatch
+    {
+        static bool Prefix(RichTextBuilder builder, GameItem item)
+        {
+            if (!TentacleEvolution.IsTentacle(item))
+            {
+                return true;
+            }
+
+            TentacleEvolution.WriteTooltip(builder, item);
             return false;
         }
     }

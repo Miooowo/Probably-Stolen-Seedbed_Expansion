@@ -20,3 +20,21 @@ erosion_success_electronic,Erosion succeeded. They became an electronic seedbed.
 erosion_success_maiden,Erosion succeeded. The customer became your seedbed.
 capture_place,shop
 capture_method,erosive tentacle
+erosion_need_lust_hint,Insufficient lust ({0} / 100): requires 100 lust to corrupt
+erosion_need_lust,Insufficient lust ({0} / 100). Requires 100 lust to corrupt.
+tentacle_lust_line,Lust {0} / {1}
+tentacle_lust_full, (Full)
+tentacle_tag_line,[Tentacle]
+tentacle_eroded_progress,Corrupted {0} / {1} (At {1}, own max lust rises to {2})
+tentacle_eroded_unlocked,Trait: Corrupted {0} times - own max lust raised to {1}
+tentacle_max_lust_unlocked,The erosive tentacle has corrupted {0} targets - its max lust is now {1}!
+tentacle_desc,A tentacle capable of corrupting items into parts of your body.\n\n{0}\n{1}\n- Recovers 10 lust automatically each day\n- Drag [Tentacle Semen] onto it to recover 10 lust\n- At 100+ lust, drag supply crates, evidence lockers, or storage zones onto it to corrupt them into a [Tentacle Seedbed Box]\n- Items tagged [Important] cannot be corrupted
+tentacle_charge_full,The erosive tentacle is already at full lust. Use it to corrupt something.
+tentacle_semen_absorbed,The tentacle absorbs the lust-soaked tentacle semen, lust +{0} ({1}/{2}).
+tentacle_milk_absorbed,The wondrous milk seeps into the tentacle, lust +{0} ({1}/{2}).
+tentacle_recharge_title,Recharge
+tentacle_window_not_ready,The window is not ready yet.
+tentacle_recharge_empty,The pending area is empty.
+tentacle_recharge_full,Lust is already full.
+tentacle_recharge_none,There is nothing in the pending area that can recharge lust.
+tentacle_recharge_done,Absorbed {0} materials.\nLust {1} -> {2} / {3}

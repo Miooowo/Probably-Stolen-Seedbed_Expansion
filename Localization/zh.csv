@@ -20,3 +20,21 @@ erosion_success_electronic,侵蚀成功，沦为电子苗床。
 erosion_success_maiden,侵蚀成功，顾客沦为了你的苗床。
 capture_place,商店
 capture_method,侵蚀性触手
+erosion_need_lust_hint,淫力不足（{0} / 100），需要淫力满 100 才能侵蚀
+erosion_need_lust,淫力不足（{0} / 100），需要淫力满 100 才能侵蚀。
+tentacle_lust_line,淫力 {0} / {1}
+tentacle_lust_full,　（已充满）
+tentacle_tag_line,【触手】
+tentacle_eroded_progress,累计侵蚀 {0} / {1}（满 {1} 次后自身最大淫力提升至 {2}）
+tentacle_eroded_unlocked,特性：累计侵蚀 {0} 次，自身最大淫力提升至 {1}
+tentacle_max_lust_unlocked,侵蚀性触手已累计侵蚀 {0} 次，自身最大淫力提升至 {1}！
+tentacle_desc,具有侵蚀能力的触手，能够将物品侵蚀成为你身体的一部分。\n\n{0}\n{1}\n· 每天自动恢复 10 点\n· 把【触手精液】拖到它身上，恢复 10 点\n· 淫力满 100 时，把下面这些【拖到它身上】，\n　可以将其侵蚀为一个【触手苗床箱】：\n　工程铸造厂物资箱 / 后勤服务部物资箱 / 医疗舱物资箱 /\n　治安部物证柜 / 治安部物资箱 / 储藏区 / 储藏区（扩建）\n· 带【重要物品】标签的东西（剧情道具之类）一律侵蚀不了
+tentacle_charge_full,侵蚀性触手已经饱满勃起，快控制去侵蚀物品。
+tentacle_semen_absorbed,在苗床的子宫中呆了一晚上，并且混合了淫水的触手精液充满了淫力，被侵蚀性触手重新吸收，淫力 +{0}（{1}/{2}）
+tentacle_milk_absorbed,乳汁顺着触手渗进去，淫力 +{0}（{1}/{2}）
+tentacle_recharge_title,充能
+tentacle_window_not_ready,窗口还没准备好。
+tentacle_recharge_empty,待侵蚀区是空的。
+tentacle_recharge_full,淫力已经满了。
+tentacle_recharge_none,待侵蚀区里没有能充能的东西。
+tentacle_recharge_done,吞下 {0} 份材料。\n淫力 {1} → {2} / {3}

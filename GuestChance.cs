@@ -5,53 +5,158 @@ namespace Lewd_Meme_Seedbed_Expansion
 {
     public static class GuestChance
     {
-        public const int FedHalf = 30;
-        public const int Full = 200;
+        public const int MinCharge = 100;
+        public const int ReputationRate = 85;
+        public const int StatRate = 50;
+        public const int FedBonus = 1500;
+        public const int ExcessChargeRate = 25;
+        public const int Full = 10000;
 
-        public static int ChargeHalf(int charge)
+        public static bool CanCorrupt(int charge)
         {
-            if (charge < 0)
-            {
-                charge = 0;
-            }
-
-            return charge * 10 / 100 + (charge - 100);
+            return charge >= MinCharge;
         }
 
-        public static int Of(int reputation, int affection, int luck, bool fed = false, int trust = 0, int charge = -1)
+        public static int ChargeBonus(int charge)
         {
-            int half = reputation * 2 + affection + luck + trust + (fed ? FedHalf : 0);
-            if (charge >= 0)
-            {
-                half += ChargeHalf(charge);
-            }
-            if (half < 0)
+            if (charge <= MinCharge)
             {
                 return 0;
             }
 
-            if (half > Full)
+            return (charge - MinCharge) * ExcessChargeRate;
+        }
+
+        public static int Of(int reputation, int affection, int luck, bool fed = false, int trust = 0, int charge = -1)
+        {
+            int basisPoints = reputation * ReputationRate
+                + (affection + luck + trust) * StatRate
+                + (fed ? FedBonus : 0);
+            if (charge >= 0)
+            {
+                basisPoints += ChargeBonus(charge);
+            }
+
+            if (basisPoints < 0)
+            {
+                return 0;
+            }
+
+            if (basisPoints > Full)
             {
                 return Full;
             }
 
-            return half;
+            return basisPoints;
         }
 
-        public static bool Succeeds(int halfPercent, int roll)
+        public static bool Succeeds(int basisPoints, int roll)
         {
-            return roll >= 0 && roll < halfPercent;
+            return roll >= 0 && roll < basisPoints;
         }
 
-        public static string Format(int halfPercent)
+        public static string Format(int basisPoints)
         {
-            int whole = halfPercent / 2;
-            if ((halfPercent & 1) == 0)
+            if (basisPoints < 0)
+            {
+                return "-" + Format(-basisPoints);
+            }
+
+            int whole = basisPoints / 100;
+            int frac = basisPoints % 100;
+            if (frac == 0)
             {
                 return whole + "%";
             }
 
-            return whole + ".5%";
+            if (frac % 10 == 0)
+            {
+                return whole + "." + (frac / 10) + "%";
+            }
+
+            return whole + "." + frac.ToString("00") + "%";
+        }
+    }
+
+    public static class TentacleLustRules
+    {
+        public const int BaseMaxCharge = 100;
+        public const int UpgradedMaxCharge = 200;
+        public const int UpgradeThreshold = 100;
+        public const int CorruptCost = 100;
+        public const int GuestRefund = 10;
+        public const int TouchRefillCost = 50;
+
+        public static bool IsUpgraded(int erodedCount)
+        {
+            return erodedCount >= UpgradeThreshold;
+        }
+
+        public static int MaxChargeForCount(int erodedCount)
+        {
+            return IsUpgraded(erodedCount) ? UpgradedMaxCharge : BaseMaxCharge;
+        }
+
+        public static int ClampCharge(int charge, int erodedCount)
+        {
+            int max = MaxChargeForCount(erodedCount);
+            if (charge < 0)
+            {
+                return 0;
+            }
+
+            return charge > max ? max : charge;
+        }
+
+        public static int NextCount(int currentCount)
+        {
+            if (currentCount < 0)
+            {
+                return 1;
+            }
+
+            return currentCount == int.MaxValue ? int.MaxValue : currentCount + 1;
+        }
+
+        public static int RechargeGain(int currentCharge, int amount, int erodedCount)
+        {
+            if (amount <= 0)
+            {
+                return 0;
+            }
+
+            int max = MaxChargeForCount(erodedCount);
+            int clamped = ClampCharge(currentCharge, erodedCount);
+            int room = max - clamped;
+            if (room <= 0)
+            {
+                return 0;
+            }
+
+            return amount < room ? amount : room;
+        }
+
+        public static int ChargeAfterCorrupt(int chargeBefore, int erodedCountBefore, bool isGuest)
+        {
+            int nextCount = NextCount(erodedCountBefore);
+            int afterSpend = ClampCharge(chargeBefore - CorruptCost, nextCount);
+            if (isGuest)
+            {
+                return ClampCharge(afterSpend + GuestRefund, nextCount);
+            }
+
+            return afterSpend;
+        }
+
+        public static int ChargeAfterTouchRefill(int chargeBefore, int erodedCount)
+        {
+            int clamped = ClampCharge(chargeBefore, erodedCount);
+            if (clamped < TouchRefillCost)
+            {
+                return clamped;
+            }
+
+            return ClampCharge(clamped - TouchRefillCost, erodedCount);
         }
     }
 
