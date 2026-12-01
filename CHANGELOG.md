@@ -3,9 +3,9 @@
 本文件记录苗床顾客侵蚀（Lewd_Meme-Seedbed_Expansion）的显著变更。
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)。  
-当前版本是 `0.3.0-demo`。新的在前。
+当前版本是 `0.3.1-demo`。新的在前。
 
-## [未发布]
+## [0.3.1-demo] - 2026-12-02
 
 ### 新增
 
