@@ -38,3 +38,7 @@ tentacle_recharge_empty,The pending area is empty.
 tentacle_recharge_full,Lust is already full.
 tentacle_recharge_none,There is nothing in the pending area that can recharge lust.
 tentacle_recharge_done,Absorbed {0} materials.\nLust {1} -> {2} / {3}
+pheromone_erode_hint,Spend 100 lust to corrupt into {0}
+pheromone_erode_title,Corruption
+pheromone_erode_done,The tentacle swallowed it whole and spat out something new.
+pheromone_erode_no_space,Not enough room; corruption did not start (lust not spent).

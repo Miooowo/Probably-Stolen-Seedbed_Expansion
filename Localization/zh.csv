@@ -38,3 +38,7 @@ tentacle_recharge_empty,待侵蚀区是空的。
 tentacle_recharge_full,淫力已经满了。
 tentacle_recharge_none,待侵蚀区里没有能充能的东西。
 tentacle_recharge_done,吞下 {0} 份材料。\n淫力 {1} → {2} / {3}
+pheromone_erode_hint,消耗 100 淫力，侵蚀为{0}
+pheromone_erode_title,侵蚀
+pheromone_erode_done,触手把那个东西整个吞了下去，重新吐出一件新的东西。
+pheromone_erode_no_space,放不下了，侵蚀没能开始（淫力未消耗）。

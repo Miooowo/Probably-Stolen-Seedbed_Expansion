@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using MidnightPawn.Api;
 using MidnightPawn.Game;
 using UnityEngine;
 
@@ -13,13 +14,17 @@ namespace Lewd_Meme_Seedbed_Expansion
     {
         public const string Id = "pheromone_pheromone";
         public const string TouchId = "mind_altering_pheromone";
+        public const string VanillaPerfumeId = PerfumeCorruptRules.VanillaPerfumeId;
 
+        const string CorruptRuleOwner = ModEntry.ModId + ".pheromone";
+        const string UnderchargedPerfumeReason = "seedbed_perfume_undercharged";
         const string SemenId = "tentacle_semen";
         const string TentacleId = "corrupt_tentacle";
         const int OriginValue = 300;
         const int TouchValue = 450;
+        const int CorruptChargeCost = PerfumeCorruptRules.CorruptCost;
         const int TentacleChargeCost = 50;
-        const int StartUses = 3;
+        const int StartUses = PerfumeCorruptRules.OutputUses;
         const int MaxCap = 9;
         const int OriginContrabandLevel = 3;
         const int TouchContrabandLevel = 4;
@@ -29,10 +34,13 @@ namespace Lewd_Meme_Seedbed_Expansion
         static readonly Func<GameItem, GameItem, bool> TentacleMayFunc = TentacleMay;
         static readonly Func<GameItem, GameItem, bool> TentacleDropMayFunc = TentacleDropMay;
         static readonly Action<GameItem, GameItem> TentacleDropGuardFunc = TentacleDropGuard;
+        static readonly Action<GameItem, GameItem> TentacleUseOnPerfumeFunc = TentacleUseOnPerfume;
         static readonly Action<GameItem> TentacleLoadedFunc = OnTentacleLoaded;
         static readonly ConditionalWeakTable<GameItem, Action<GameItem, GameItem>> TentacleDropPrevious = new ConditionalWeakTable<GameItem, Action<GameItem, GameItem>>();
         static int refillFrame = -1;
         static GameItem refillBottle;
+        static int erodeFrame = -1;
+        static GameItem erodePerfume;
 
         static bool hooked;
 
@@ -42,6 +50,8 @@ namespace Lewd_Meme_Seedbed_Expansion
             {
                 ModHook.OnModItemDirectoryInit += Register;
                 ModHook.OnGoingSleepLate += AgeNight;
+                TentacleApi.UnregisterCorruptible(CorruptRuleOwner);
+                TentacleApi.RegisterCorruptible(CorruptRuleOwner, CanCorruptVanillaPerfume, ConvertFromVanilla);
                 hooked = true;
             }
 
@@ -56,6 +66,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return;
             }
 
+            TentacleApi.UnregisterCorruptible(CorruptRuleOwner);
             ModHook.OnModItemDirectoryInit -= Register;
             ModHook.OnGoingSleepLate -= AgeNight;
             hooked = false;
@@ -527,6 +538,11 @@ namespace Lewd_Meme_Seedbed_Expansion
                 tentacle.onItemTargetThisFunc = TentacleDropGuardFunc;
             }
 
+            if (!Listed(tentacle.onThisTargetItemFunc, TentacleUseOnPerfumeFunc))
+            {
+                tentacle.onThisTargetItemFunc = (Action<GameItem, GameItem>)Delegate.Combine(tentacle.onThisTargetItemFunc, TentacleUseOnPerfumeFunc);
+            }
+
             if (!Listed(tentacle.onLoaded, TentacleLoadedFunc))
             {
                 tentacle.onLoaded = (Action<GameItem>)Delegate.Combine(tentacle.onLoaded, TentacleLoadedFunc);
@@ -561,12 +577,387 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         static bool TentacleMay(GameItem self, GameItem target)
         {
-            return CanTentacleRefill(self, target);
+            return CanTentacleRefill(self, target) || CanTentacleErodePerfume(self, target);
         }
 
         static bool TentacleDropMay(GameItem source, GameItem tentacle)
         {
             return CanTentacleRefill(tentacle, source);
+        }
+
+        static void TentacleUseOnPerfume(GameItem source, GameItem target)
+        {
+            if (!CanTentacleErodePerfume(source, target))
+            {
+                return;
+            }
+
+            ErodePerfumeInPlace(source, target);
+        }
+
+        public static bool IsVanillaPerfume(GameItem item)
+        {
+            return item != null && PerfumeCorruptRules.IsVanillaPerfumeId(item.identifier);
+        }
+
+        static bool Owned(GameItem item)
+        {
+            if (item == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                return GeneralHelper.IsItemOwned(item);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        static bool CanCorruptVanillaPerfume(GameItem item)
+        {
+            return IsVanillaPerfume(item) && Owned(item);
+        }
+
+        static GameItem CreateFreshOrigin()
+        {
+            GameItem created = DirectoryMaster.Item(Id, true);
+            if (created == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                ModHelper.SetItemOwnerShip(created, true);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 设置本源费洛蒙归属失败: " + ex.Message);
+            }
+
+            return created;
+        }
+
+        static GameItem ConvertFromVanilla(GameItem source)
+        {
+            if (!CanCorruptVanillaPerfume(source))
+            {
+                return null;
+            }
+
+            return CreateFreshOrigin();
+        }
+
+        public static bool IsTentaclePerfumePair(GameItem tentacle, GameItem perfume)
+        {
+            return TentacleEvolution.IsTentacle(tentacle)
+                && IsVanillaPerfume(perfume)
+                && Owned(tentacle)
+                && Owned(perfume);
+        }
+
+        public static bool CanTentacleErodePerfume(GameItem tentacle, GameItem perfume)
+        {
+            if (!IsTentaclePerfumePair(tentacle, perfume))
+            {
+                return false;
+            }
+
+            try
+            {
+                return PerfumeCorruptRules.CanErode(perfume.identifier, CorruptTentacle.GetCharge(tentacle));
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool CanVanillaPerfumeTargetTentacle(GameItem source, GameItem target, bool checkUseFlags)
+        {
+            if (!IsVanillaPerfume(source) || !TentacleEvolution.IsTentacle(target))
+            {
+                return false;
+            }
+
+            if (checkUseFlags)
+            {
+                if (source.forceDisableUse)
+                {
+                    return false;
+                }
+
+                if (GameMaster.current != null && !GameMaster.current.InCombat() && !source.canUseOutsideCombat)
+                {
+                    return false;
+                }
+            }
+
+            try
+            {
+                return GeneralHelper.IsItemEffectivelyOwned(source) && GeneralHelper.IsItemEffectivelyOwned(target);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        static void ErodePerfumeInPlace(GameItem tentacle, GameItem perfume)
+        {
+            if (!CanTentacleErodePerfume(tentacle, perfume))
+            {
+                return;
+            }
+
+            int now = Time.frameCount;
+            if (now == erodeFrame && ReferenceEquals(perfume, erodePerfume))
+            {
+                return;
+            }
+
+            int charge = CorruptTentacle.GetCharge(tentacle);
+            if (!PerfumeCorruptRules.CanErode(perfume.identifier, charge))
+            {
+                return;
+            }
+
+            GameItem created = CreateFreshOrigin();
+            if (created == null)
+            {
+                return;
+            }
+
+            erodeFrame = now;
+            erodePerfume = perfume;
+
+            GameInventory originalInv = perfume.parentInventory;
+            GridShape originalShape = perfume.modifiedShape != null
+                ? perfume.modifiedShape.Clone()
+                : (perfume.shape != null ? perfume.shape.Clone() : null);
+
+            bool placed = TryReplaceInPlace(perfume, created, originalInv, originalShape);
+            if (!placed)
+            {
+                if (ItemDelivery.TryDeliver(created) != null)
+                {
+                    placed = true;
+                    try
+                    {
+                        perfume.Destroy();
+                    }
+                    catch
+                    {
+                    }
+                }
+                else
+                {
+                    try
+                    {
+                        created.Destroy();
+                    }
+                    catch
+                    {
+                    }
+
+                    Toast.Show(Loc.Text("pheromone_erode_no_space", "放不下了，侵蚀没能开始（淫力未消耗）。"));
+                    return;
+                }
+            }
+
+            CorruptTentacle.SetCharge(tentacle, charge - CorruptChargeCost);
+            TentacleEvolution.OnCorruptSuccess(tentacle);
+            CorruptTentacle.RefreshTooltip(tentacle);
+            try
+            {
+                ModHelper.PlaySound("lewd_meme", "semen_apply");
+            }
+            catch
+            {
+            }
+
+            Toast.Show(
+                Loc.Text("pheromone_erode_done", "触手把那个东西整个吞了下去，重新吐出一件新的东西。"),
+                Loc.Text("pheromone_erode_title", "侵蚀"));
+            Debug.Log("[苗床顾客侵蚀] 原地侵蚀费洛蒙香水 → " + created.name + "（剩余淫力 " + CorruptTentacle.GetCharge(tentacle) + "）");
+        }
+
+        static bool TryReplaceInPlace(GameItem perfume, GameItem created, GameInventory originalInv, GridShape originalShape)
+        {
+            if (originalInv == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                if (originalInv is GameGridInventory gridInv && originalShape != null)
+                {
+                    if (!gridInv.MayHaveValidInventorySlot(created))
+                    {
+                        return false;
+                    }
+
+                    GridShape baseShape = created.modifiedShape ?? created.shape;
+                    if (baseShape == null)
+                    {
+                        return false;
+                    }
+
+                    GridShape targetShape = new GridShapeBuilder(baseShape).SetTransform(originalShape);
+                    if (!gridInv.CheckShapePlacement(created, targetShape, new List<GameItem> { perfume }))
+                    {
+                        return false;
+                    }
+
+                    perfume.Destroy();
+                    created.modifiedShape = targetShape;
+                    if (gridInv.UncheckedAccept(created))
+                    {
+                        return true;
+                    }
+
+                    return ItemDelivery.TryDeliver(created) != null;
+                }
+
+                if (!originalInv.MayHaveValidInventorySlot(created))
+                {
+                    return false;
+                }
+
+                if (!originalInv.Expel(perfume))
+                {
+                    return false;
+                }
+
+                SlotMarker slot = originalInv.TryFindOneValidInventorySlot(created);
+                if (slot != null && slot.IsValid() && slot.TryAcceptOnce() > 0)
+                {
+                    perfume.Destroy();
+                    return true;
+                }
+
+                originalInv.UncheckedAccept(perfume);
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 原地替换费洛蒙失败: " + ex.Message);
+                return false;
+            }
+        }
+
+        public static bool TryBuildPerfumeDragBanner(GameItem sourceItem, GameItem targetItem, bool canInsert, RichTextBuilder customBuilder, ref RichText __result, bool insert)
+        {
+            GameItem tentacle = null;
+            GameItem perfume = null;
+            if (IsTentaclePerfumePair(sourceItem, targetItem))
+            {
+                tentacle = sourceItem;
+                perfume = targetItem;
+            }
+            else if (IsTentaclePerfumePair(targetItem, sourceItem))
+            {
+                tentacle = targetItem;
+                perfume = sourceItem;
+            }
+
+            if (tentacle == null || perfume == null)
+            {
+                return true;
+            }
+
+            if (customBuilder == null)
+            {
+                customBuilder = new RichTextBuilder(60);
+            }
+
+            customBuilder.Clear();
+            string dragged = sourceItem.GetDisplayName(true);
+            string onto = targetItem.GetDisplayName(true);
+            int charge = CorruptTentacle.GetCharge(tentacle);
+            bool enoughLust = PerfumeCorruptRules.CanErode(perfume.identifier, charge);
+            bool allowed = insert ? canInsert : (canInsert && enoughLust);
+
+            if (allowed)
+            {
+                string key = insert ? "mech_drag_insert_into" : "mech_drag_use_on";
+                customBuilder.Add(
+                    LocHelper.GetLocalizedMechanic(key, dragged, "<u>" + onto + "</u>"),
+                    RenderHandler.ColorPalette.LightGreen);
+            }
+            else
+            {
+                string key = insert ? "mech_drag_cant_insert" : "mech_drag_cant_use_on";
+                customBuilder.Add(
+                    LocHelper.GetLocalizedMechanic(key, dragged, onto),
+                    RenderHandler.ColorPalette.Red);
+            }
+
+            customBuilder.NextLine();
+            if (enoughLust)
+            {
+                customBuilder.AddLine(
+                    Loc.Text("pheromone_erode_hint", "消耗 100 淫力，侵蚀为{0}", Loc.Text("pheromone_name", OriginName)),
+                    true,
+                    RenderHandler.ColorPalette.DarkCyan,
+                    true,
+                    false,
+                    false,
+                    false,
+                    (RenderHandler.ColorPalette)(-1),
+                    (RenderHandler.ColorPalette)(-1),
+                    (RenderHandler.ColorPalette)(-1));
+            }
+            else
+            {
+                customBuilder.AddLine(
+                    Loc.Text("erosion_need_lust_hint", "淫力不足（{0} / 100），需要淫力满 100 才能侵蚀", charge),
+                    true,
+                    RenderHandler.ColorPalette.Red,
+                    true,
+                    false,
+                    false,
+                    false,
+                    (RenderHandler.ColorPalette)(-1),
+                    (RenderHandler.ColorPalette)(-1),
+                    (RenderHandler.ColorPalette)(-1));
+            }
+
+            __result = customBuilder.Build();
+            return false;
+        }
+
+        public static bool TryGetUnderchargedPerfumeTarget(GameItem dragged, GameItem hoveredItem, out string reason)
+        {
+            reason = "";
+            if (!IsTentaclePerfumePair(dragged, hoveredItem))
+            {
+                return false;
+            }
+
+            int charge = CorruptTentacle.GetCharge(dragged);
+            if (PerfumeCorruptRules.CanErode(hoveredItem.identifier, charge))
+            {
+                return false;
+            }
+
+            reason = UnderchargedPerfumeReason;
+            return true;
+        }
+
+        public static bool TryBuildUnderchargedPerfumeTooltip(RichTextBuilder builder, GameItem dragged, GameItem machine, string reason, ref RichText __result)
+        {
+            if (reason != UnderchargedPerfumeReason || !IsTentaclePerfumePair(dragged, machine))
+            {
+                return true;
+            }
+
+            return TryBuildPerfumeDragBanner(dragged, machine, false, builder, ref __result, false);
         }
 
         static void TentacleDropGuard(GameItem source, GameItem target)
@@ -1174,6 +1565,55 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             OriginPheromone.PrepareBrewAge(item);
             return true;
+        }
+    }
+
+    // 原版费洛蒙香水因 UseCountHelper(transferable: true) 挂了同类限定 mayThisTargetItemFunc，
+    // 直接拖到侵蚀性触手上时需放行目标判定，才能正常触发 CorruptTentacle.onItemTargetThisFunc -> TryCorrupt。
+    [HarmonyPatch(typeof(GameItem), nameof(GameItem.MayTarget), new[] { typeof(GameItem) })]
+    static class OriginPheromoneMayTargetPatch
+    {
+        static void Postfix(GameItem __instance, GameItem targetItem, ref bool __result)
+        {
+            if (!__result && OriginPheromone.CanVanillaPerfumeTargetTentacle(__instance, targetItem, true))
+            {
+                __result = true;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(GameItem), nameof(GameItem.CanTarget), new[] { typeof(GameItem) })]
+    static class OriginPheromoneCanTargetPatch
+    {
+        static void Postfix(GameItem __instance, GameItem targetItem, ref bool __result)
+        {
+            if (!__result && OriginPheromone.CanVanillaPerfumeTargetTentacle(__instance, targetItem, false))
+            {
+                __result = true;
+            }
+        }
+    }
+
+    // 淫力不足时把侵蚀性触手拖到原版费洛蒙香水上，借助不兼容拖拽提示路径显示红字淫力不足说明。
+    [HarmonyPatch(typeof(MachineDnaManipulator), nameof(MachineDnaManipulator.GetIncompatibleDragTarget))]
+    static class OriginPheromoneUnderchargedDragPatch
+    {
+        static void Postfix(GameItem dragged, GameItem hoveredItem, ref string reason, ref GameItem __result)
+        {
+            if (__result == null && OriginPheromone.TryGetUnderchargedPerfumeTarget(dragged, hoveredItem, out string customReason))
+            {
+                reason = customReason;
+                __result = hoveredItem;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(MachineDnaManipulator), nameof(MachineDnaManipulator.CreateIncompatibleDragTooltip))]
+    static class OriginPheromoneUnderchargedTooltipPatch
+    {
+        static bool Prefix(RichTextBuilder builder, GameItem dragged, GameItem machine, string reason, ref RichText __result)
+        {
+            return OriginPheromone.TryBuildUnderchargedPerfumeTooltip(builder, dragged, machine, reason, ref __result);
         }
     }
 }

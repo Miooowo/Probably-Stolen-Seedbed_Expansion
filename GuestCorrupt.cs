@@ -62,6 +62,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return;
             }
 
+            TentacleApi.UnregisterCorruptible(ModEntry.ModId);
             ModHook.OnWakingUpLate -= BroodSync.OnMorningSync;
             ModHook.OnCreateTooltipLate -= WriteTooltip;
             registered = false;

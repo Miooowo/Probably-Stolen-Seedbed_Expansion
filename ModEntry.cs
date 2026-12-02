@@ -1,12 +1,8 @@
-using HarmonyLib;
-
 namespace Lewd_Meme_Seedbed_Expansion
 {
     public class ModEntry : IMod
     {
         public const string ModId = "lewd_meme_seedbed_expansion";
-
-        Harmony harmony;
 
         public void Init(ModManifest manifest)
         {
@@ -15,11 +11,10 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         public void OnEnable()
         {
+            // ModLoader 已在调用 Init/OnEnable 前以 "mod." + ModId 自动执行 Harmony.PatchAll(assembly)，
+            // 并在停用时自动 UnpatchAll；此处不再手动 PatchAll，避免所有补丁被挂两份导致双倍触发。
             OriginPheromone.Ensure();
             GuestCorrupt.Register();
-            harmony = new Harmony(ModId);
-            harmony.UnpatchAll(ModId);
-            harmony.PatchAll(typeof(ModEntry).Assembly);
             TentacleEvolution.RefreshAllLive();
         }
 
@@ -27,10 +22,6 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             OriginPheromone.Stop();
             GuestCorrupt.Unregister();
-            if (harmony != null)
-            {
-                harmony.UnpatchAll(ModId);
-            }
         }
     }
 }

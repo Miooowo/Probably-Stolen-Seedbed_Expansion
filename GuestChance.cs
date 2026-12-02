@@ -160,6 +160,29 @@ namespace Lewd_Meme_Seedbed_Expansion
         }
     }
 
+    public static class PerfumeCorruptRules
+    {
+        public const string VanillaPerfumeId = "pheromone_perfume";
+        public const int CorruptCost = TentacleLustRules.CorruptCost;
+        public const int OutputUses = 3;
+
+        public static bool IsVanillaPerfumeId(string itemId)
+        {
+            return itemId == VanillaPerfumeId;
+        }
+
+        // 不限制原版费洛蒙香水的剩余耐久，任意剩余次数均可侵蚀；产出固定为满耐久（3 次）的本源费洛蒙信息素。
+        public static bool CanErode(string itemId, int tentacleCharge)
+        {
+            return IsVanillaPerfumeId(itemId) && tentacleCharge >= CorruptCost;
+        }
+
+        public static int ChargeAfterErode(int chargeBefore, int erodedCountBefore)
+        {
+            return TentacleLustRules.ChargeAfterCorrupt(chargeBefore, erodedCountBefore, false);
+        }
+    }
+
     public static class FailureCost
     {
         public const double RepFactor = 0.67;

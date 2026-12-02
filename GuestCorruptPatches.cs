@@ -315,7 +315,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             if (!GuestCorrupt.TryDragGuest(sourceItem, targetItem, out GameItem guest))
             {
-                return true;
+                return OriginPheromone.TryBuildPerfumeDragBanner(sourceItem, targetItem, canInsert, customBuilder, ref __result, insert);
             }
 
             if (customBuilder == null)

@@ -81,6 +81,21 @@ static class Program
         Check(TentacleLustRules.ChargeAfterTouchRefill(150, 100) == 100, "150 淫力给「触及」信息素充能扣 50 剩 100");
         Check(TentacleLustRules.ChargeAfterTouchRefill(49, 100) == 49, "不足 50 淫力时「触及」信息素充能不扣淫力");
 
+        // 原版费洛蒙香水侵蚀规则（100 淫力、不限原版残余耐久、产出满耐久 3 次、保留 200 上限余量）
+        Check(PerfumeCorruptRules.IsVanillaPerfumeId("pheromone_perfume"), "识别原版费洛蒙香水 ID");
+        Check(!PerfumeCorruptRules.IsVanillaPerfumeId("pheromone_pheromone"), "不把本源费洛蒙信息素当作原版香水");
+        Check(!PerfumeCorruptRules.IsVanillaPerfumeId("mind_altering_pheromone"), "不把触及信息素当作原版香水");
+        Check(!PerfumeCorruptRules.CanErode("pheromone_perfume", 0), "0 淫力不可侵蚀费洛蒙香水");
+        Check(!PerfumeCorruptRules.CanErode("pheromone_perfume", 99), "99 淫力不可侵蚀费洛蒙香水");
+        Check(PerfumeCorruptRules.CanErode("pheromone_perfume", 100), "100 淫力可侵蚀费洛蒙香水");
+        Check(PerfumeCorruptRules.CanErode("pheromone_perfume", 200), "200 淫力可侵蚀费洛蒙香水");
+        Check(!PerfumeCorruptRules.CanErode("pheromone_pheromone", 200), "200 淫力也不可再次侵蚀本源信息素");
+        Check(PerfumeCorruptRules.OutputUses == 3, "侵蚀产出默认满耐久 3 次");
+        Check(PerfumeCorruptRules.ChargeAfterErode(100, 0) == 0, "100 淫力侵蚀费洛蒙香水后剩 0");
+        Check(PerfumeCorruptRules.ChargeAfterErode(200, 100) == 100, "200 上限触手满淫力侵蚀费洛蒙香水后剩 100");
+        Check(PerfumeCorruptRules.ChargeAfterErode(150, 100) == 50, "200 上限触手 150 淫力侵蚀费洛蒙香水后剩 50");
+        Check(PerfumeCorruptRules.ChargeAfterErode(100, 99) == 0 && TentacleLustRules.MaxChargeForCount(TentacleLustRules.NextCount(99)) == 200, "第 100 次侵蚀费洛蒙香水后触手解锁 200 淫力上限");
+
         // 失败代价、苗床售价与电子苗床产出
         Check(FailureCost.Crime(false) == 20, "失败犯罪基础 20");
         Check(FailureCost.Crime(true) == 17, "已使用精液时犯罪减少 15%");
