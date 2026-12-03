@@ -23,6 +23,14 @@ namespace Lewd_Meme_Seedbed_Expansion
         static string pendingSpeechLine;
         static float pendingSpeechNotBefore;
 
+        struct PendingEndActionEntry
+        {
+            public Dialogue Dialogue;
+            public float Deadline;
+        }
+
+        static readonly List<PendingEndActionEntry> pendingEndActions = new List<PendingEndActionEntry>();
+
         public static void Grant()
         {
             try
@@ -56,6 +64,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         public static void End()
         {
             ClearPendingSpeech();
+            pendingEndActions.Clear();
             if (marked == null && markedVisit == null)
             {
                 return;
@@ -252,6 +261,75 @@ namespace Lewd_Meme_Seedbed_Expansion
             SpeakLowPriority(client, line);
         }
 
+        public static void TrackEndAction(Dialogue dialogue)
+        {
+            if (dialogue == null || dialogue.endAction == null || dialogue.isEndActionExecuted)
+            {
+                return;
+            }
+
+            float deadline = CommonSenseSpeechRules.ComputeEndActionDeadline(Time.unscaledTime, dialogue.endActionDelay);
+            for (int i = 0; i < pendingEndActions.Count; i++)
+            {
+                if (ReferenceEquals(pendingEndActions[i].Dialogue, dialogue))
+                {
+                    PendingEndActionEntry entry = pendingEndActions[i];
+                    if (deadline > entry.Deadline)
+                    {
+                        entry.Deadline = deadline;
+                        pendingEndActions[i] = entry;
+                    }
+
+                    return;
+                }
+            }
+
+            pendingEndActions.Add(new PendingEndActionEntry
+            {
+                Dialogue = dialogue,
+                Deadline = deadline
+            });
+        }
+
+        public static void CompleteEndAction(Dialogue dialogue)
+        {
+            if (dialogue == null || pendingEndActions.Count == 0)
+            {
+                return;
+            }
+
+            for (int i = pendingEndActions.Count - 1; i >= 0; i--)
+            {
+                if (ReferenceEquals(pendingEndActions[i].Dialogue, dialogue))
+                {
+                    pendingEndActions.RemoveAt(i);
+                }
+            }
+        }
+
+        public static bool HasPendingEndAction()
+        {
+            if (pendingEndActions.Count == 0)
+            {
+                return false;
+            }
+
+            float now = Time.unscaledTime;
+            for (int i = pendingEndActions.Count - 1; i >= 0; i--)
+            {
+                Dialogue dialogue = pendingEndActions[i].Dialogue;
+                if (dialogue == null
+                    || dialogue.endAction == null
+                    || dialogue.isEndActionExecuted
+                    || now >= pendingEndActions[i].Deadline)
+                {
+                    pendingEndActions.RemoveAt(i);
+                }
+            }
+
+            return pendingEndActions.Count > 0;
+        }
+
         static void ClearPendingSpeech()
         {
             pendingSpeechVisit = null;
@@ -267,15 +345,26 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return true;
             }
 
-            if (!client.dismissable)
+            return CommonSenseSpeechRules.ShouldSuppress((int)client.clientIntent, client.dismissable);
+        }
+
+        static bool HasActiveChoiceBubbles(DialogUIManager ui)
+        {
+            if (ui == null || ui.dialogChoiceBubbles == null)
             {
-                return true;
+                return false;
             }
 
-            StoreClient.ClientIntent intent = client.clientIntent;
-            return intent == StoreClient.ClientIntent.RENT
-                || intent == StoreClient.ClientIntent.DIALOGUE
-                || intent == StoreClient.ClientIntent.INSPECTION;
+            for (int i = 0; i < ui.dialogChoiceBubbles.Count; i++)
+            {
+                DialogChoiceBubble bubble = ui.dialogChoiceBubbles[i];
+                if (bubble != null && bubble.gameObject != null && bubble.gameObject.activeSelf)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         static bool CanSpeakNow(StoreClientInstance visit, StoreClient client)
@@ -288,44 +377,20 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return false;
             }
 
-            if (!ReferenceEquals(store.currentClientInstance, visit))
-            {
-                return false;
-            }
-
-            if (!store.isClientArrived || store.isClientBeingArrested || store.isHandlingShootout)
-            {
-                return false;
-            }
-
-            if (storeUi != null && (storeUi.isAboutToStartMainDialog || storeUi.isShot))
-            {
-                return false;
-            }
-
-            if (client.mainDialogue != null && !client.isMainDialogueStarted)
-            {
-                return false;
-            }
-
-            if (ui.currentDialog != null || ui.HasPausedConversation || ui.isSecMonologuePlaying)
-            {
-                return false;
-            }
-
-            if (ui.dialogChoiceBubbles != null)
-            {
-                for (int i = 0; i < ui.dialogChoiceBubbles.Count; i++)
-                {
-                    DialogChoiceBubble bubble = ui.dialogChoiceBubbles[i];
-                    if (bubble != null && bubble.gameObject != null && bubble.gameObject.activeSelf)
-                    {
-                        return false;
-                    }
-                }
-            }
-
-            return true;
+            return CommonSenseSpeechRules.CanSpeakNow(
+                ReferenceEquals(store.currentClientInstance, visit),
+                store.isClientArrived,
+                store.isClientBeingArrested,
+                store.isHandlingShootout,
+                storeUi != null && storeUi.isAboutToStartMainDialog,
+                storeUi != null && storeUi.isShot,
+                client.mainDialogue != null,
+                client.isMainDialogueStarted,
+                ui.currentDialog != null,
+                ui.HasPausedConversation,
+                ui.isSecMonologuePlaying,
+                HasActiveChoiceBubbles(ui),
+                HasPendingEndAction());
         }
 
         static void Say(StoreClientInstance visit, StoreClient client, string line)

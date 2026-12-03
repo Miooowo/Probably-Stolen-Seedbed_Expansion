@@ -253,6 +253,126 @@ static class Program
         Check(GuestChance.Format(8500) == "85%", "8500 档显示 85%");
         Check(GuestChance.Format(10000) == "100%", "满值显示 100%");
 
+        // 治安官检查、特殊事件与带选项对话访客的侵蚀/离场/常识发言门控
+        const int IntentBuy = 1;
+        const int IntentSell = 2;
+        const int IntentSellNBuy = 3;
+        const int IntentInspection = GuestErosionRules.IntentInspection;
+        const int IntentDialogue = GuestErosionRules.IntentDialogue;
+        const int IntentRent = GuestErosionRules.IntentRent;
+
+        // 1) 治安检查官（常规/橱窗/可疑/懒散、卢伪装、冒牌巡检员）一律禁止侵蚀
+        Check(
+            GuestErosionRules.Evaluate(true, IntentInspection, false, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.InspectionOrEvent,
+            "治安检查官（INSPECTION + dismissable=false）禁止侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentInspection, true, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.InspectionOrEvent,
+            "伪装/冒牌治安巡检员（INSPECTION + dismissable=true）同样禁止侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentRent, false, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.InspectionOrEvent,
+            "房东收租（RENT + dismissable=false）禁止侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentDialogue, false, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.InspectionOrEvent,
+            "裁决治安官/吊销执照/剧情事件访客（DIALOGUE + dismissable=false）禁止侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentDialogue, true, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.InspectionOrEvent,
+            "卢恩警官突击检查/纯对话事件（DIALOGUE + dismissable=true）禁止侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentBuy, false, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.InspectionOrEvent,
+            "普通巡逻警官查出违禁品后 dismissable 置为 false 时立即禁止侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentSell, false, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.InspectionOrEvent,
+            "杰克逊初次介绍开场白期间（SELL + dismissable=false）禁止侵蚀");
+
+        // 2) 正常买卖访客（含平时逛店的治安官、介绍完后的杰克逊、导师、改造体）允许侵蚀
+        Check(
+            GuestErosionRules.Evaluate(true, IntentBuy, true, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.None,
+            "普通买客 / 平时买卖治安官（BUY + dismissable=true）允许侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentSell, true, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.None,
+            "普通卖客 / 导师 / 介绍完的杰克逊（SELL + dismissable=true）允许侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentSellNBuy, true, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.None,
+            "买卖双意图顾客（SELLNBUY + dismissable=true）允许侵蚀");
+
+        // 3) 进店未就位 / 逮捕 / 枪战 / 击倒拦截
+        Check(
+            GuestErosionRules.Evaluate(false, IntentBuy, true, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.NotArrived,
+            "无当前访客时禁止侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentBuy, true, false, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.NotArrived,
+            "访客尚未走到柜台前（isClientArrived=false）禁止侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentBuy, true, true, true, false, false, false, false, false, false, false) == GuestErosionBlockReason.NotArrived,
+            "正在逮捕访客时禁止侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentBuy, true, true, false, true, false, false, false, false, false, false) == GuestErosionBlockReason.NotArrived,
+            "枪战进行中禁止侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentBuy, true, true, false, false, true, false, false, false, false, false) == GuestErosionBlockReason.NotArrived,
+            "访客被击倒时禁止侵蚀");
+
+        // 4) 带选项普通意图顾客（如 Eleanor4 / Serpico7）选项与延迟 endAction 期间拦截，结束后恢复
+        Check(
+            GuestErosionRules.Evaluate(true, IntentBuy, true, true, false, false, false, true, false, false, false, false) == GuestErosionBlockReason.DialogueChoiceActive,
+            "选项气泡激活时禁止侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentBuy, true, true, false, false, false, false, true, false, false, false) == GuestErosionBlockReason.DialogueChoiceActive,
+            "当前对话含选项（含 DisplayChoice 0.85s 延迟窗口）时禁止侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentBuy, true, true, false, false, false, false, false, true, false, false) == GuestErosionBlockReason.DialogueChoiceActive,
+            "存在暂停对话时禁止侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentBuy, true, true, false, false, false, false, false, false, true, false) == GuestErosionBlockReason.DialogueChoiceActive,
+            "治安官独白播放中禁止侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentBuy, true, true, false, false, false, false, false, false, false, true) == GuestErosionBlockReason.DialogueChoiceActive,
+            "存在待执行延迟 endAction（如 StartInspection 1.1s 窗口）时禁止侵蚀");
+
+        // 5) 侵蚀失败吓跑（Flee）安全阀
+        Check(
+            !GuestErosionRules.CanFleeOnFailure(true, IntentInspection, false, false, false, false, false, false),
+            "治安检查官侵蚀失败绝不强行吓跑");
+        Check(
+            !GuestErosionRules.CanFleeOnFailure(true, IntentRent, false, false, false, false, false, false),
+            "房东收租侵蚀失败绝不强行吓跑");
+        Check(
+            !GuestErosionRules.CanFleeOnFailure(true, IntentDialogue, true, false, false, false, false, false),
+            "纯剧情对话访客侵蚀失败绝不强行吓跑");
+        Check(
+            !GuestErosionRules.CanFleeOnFailure(true, IntentBuy, true, false, false, false, false, true),
+            "存在待执行延迟 endAction 时侵蚀失败绝不强行吓跑（防 StartInspection 空指针）");
+        Check(
+            !GuestErosionRules.CanFleeOnFailure(true, IntentBuy, true, true, false, false, false, false),
+            "存在激活选项气泡时侵蚀失败绝不强行吓跑");
+        Check(
+            GuestErosionRules.CanFleeOnFailure(true, IntentBuy, true, false, false, false, false, false),
+            "普通可遣散顾客无选项/延迟回调时允许失败吓跑");
+
+        // 6) 常识改变发言门控与 endActionDelay 截止时间计算
+        Check(CommonSenseSpeechRules.ShouldSuppress(IntentInspection, false), "常识改变对治安检查官禁言");
+        Check(CommonSenseSpeechRules.ShouldSuppress(IntentInspection, true), "常识改变对伪装治安检查官禁言");
+        Check(CommonSenseSpeechRules.ShouldSuppress(IntentRent, false), "常识改变对房东收租禁言");
+        Check(CommonSenseSpeechRules.ShouldSuppress(IntentDialogue, true), "常识改变对纯对话事件禁言");
+        Check(CommonSenseSpeechRules.ShouldSuppress(IntentBuy, false), "常识改变对不可遣散访客禁言");
+        Check(!CommonSenseSpeechRules.ShouldSuppress(IntentBuy, true), "常识改变允许普通买客发言");
+
+        Check(
+            !CommonSenseSpeechRules.CanSpeakNow(true, true, false, false, false, false, true, true, false, false, false, false, true),
+            "延迟 endAction 未执行完时常识改变不得抢先发言");
+        Check(
+            CommonSenseSpeechRules.CanSpeakNow(true, true, false, false, false, false, true, true, false, false, false, false, false),
+            "普通顾客对话空闲且无待执行 endAction 时允许常识改变发言");
+        Check(
+            Math.Abs(CommonSenseSpeechRules.ComputeEndActionDeadline(10f, 1.1f) - 11.25f) < 0.0001f,
+            "1.1s 默认 endActionDelay 计算截止时间包含 0.15s 安全余量");
+        Check(
+            Math.Abs(CommonSenseSpeechRules.ComputeEndActionDeadline(10f, -2f) - 10.15f) < 0.0001f,
+            "负 endActionDelay 钳制为 0 后加安全余量");
+        Check(
+            Math.Abs(CommonSenseSpeechRules.ComputeEndActionDeadline(10f, 99f) - 15.15f) < 0.0001f,
+            "异常超大 endActionDelay 钳制到 5s 上限避免永久锁定");
+
         if (failures != 0)
         {
             Environment.ExitCode = 1;

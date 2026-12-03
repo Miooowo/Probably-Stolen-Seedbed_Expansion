@@ -330,4 +330,171 @@ namespace Lewd_Meme_Seedbed_Expansion
             return due;
         }
     }
+
+    public enum GuestErosionBlockReason
+    {
+        None = 0,
+        InspectionOrEvent = 1,
+        NotArrived = 2,
+        DialogueChoiceActive = 3
+    }
+
+    // 顾客侵蚀与对话安全门控纯规则：与 Unity / 游戏对象解耦，便于单元测试全覆盖。
+    // ClientIntent 枚举值对应 Assembly-CSharp.StoreClient.ClientIntent：
+    // INSPECTION = 4, DIALOGUE = 5, RENT = 7。
+    public static class GuestErosionRules
+    {
+        public const int IntentInspection = 4;
+        public const int IntentDialogue = 5;
+        public const int IntentRent = 7;
+
+        public static bool IsInspectionOrEvent(int clientIntent, bool dismissable)
+        {
+            if (!dismissable)
+            {
+                return true;
+            }
+
+            return clientIntent == IntentInspection
+                || clientIntent == IntentDialogue
+                || clientIntent == IntentRent;
+        }
+
+        public static GuestErosionBlockReason Evaluate(
+            bool hasClient,
+            int clientIntent,
+            bool dismissable,
+            bool isClientArrived,
+            bool isClientBeingArrested,
+            bool isHandlingShootout,
+            bool isShot,
+            bool hasActiveChoiceBubbles,
+            bool currentDialogHasChoices,
+            bool hasPausedConversation,
+            bool isSecMonologuePlaying,
+            bool hasPendingEndAction)
+        {
+            if (!hasClient)
+            {
+                return GuestErosionBlockReason.NotArrived;
+            }
+
+            if (IsInspectionOrEvent(clientIntent, dismissable))
+            {
+                return GuestErosionBlockReason.InspectionOrEvent;
+            }
+
+            if (!isClientArrived || isClientBeingArrested || isHandlingShootout || isShot)
+            {
+                return GuestErosionBlockReason.NotArrived;
+            }
+
+            if (hasActiveChoiceBubbles
+                || currentDialogHasChoices
+                || hasPausedConversation
+                || isSecMonologuePlaying
+                || hasPendingEndAction)
+            {
+                return GuestErosionBlockReason.DialogueChoiceActive;
+            }
+
+            return GuestErosionBlockReason.None;
+        }
+
+        public static bool CanFleeOnFailure(
+            bool hasClient,
+            int clientIntent,
+            bool dismissable,
+            bool hasActiveChoiceBubbles,
+            bool currentDialogHasChoices,
+            bool hasPausedConversation,
+            bool isSecMonologuePlaying,
+            bool hasPendingEndAction)
+        {
+            if (!hasClient || IsInspectionOrEvent(clientIntent, dismissable))
+            {
+                return false;
+            }
+
+            return !hasActiveChoiceBubbles
+                && !currentDialogHasChoices
+                && !hasPausedConversation
+                && !isSecMonologuePlaying
+                && !hasPendingEndAction;
+        }
+    }
+
+    public static class CommonSenseSpeechRules
+    {
+        public const float EndActionSafetyMargin = 0.15f;
+        public const float MaxTrackedEndActionDelay = 5.0f;
+
+        public static bool ShouldSuppress(int clientIntent, bool dismissable)
+        {
+            return GuestErosionRules.IsInspectionOrEvent(clientIntent, dismissable);
+        }
+
+        public static float ComputeEndActionDeadline(float nowUnscaled, float endActionDelay)
+        {
+            float clampedDelay = endActionDelay;
+            if (clampedDelay < 0f || float.IsNaN(clampedDelay))
+            {
+                clampedDelay = 0f;
+            }
+            else if (clampedDelay > MaxTrackedEndActionDelay)
+            {
+                clampedDelay = MaxTrackedEndActionDelay;
+            }
+
+            return nowUnscaled + clampedDelay + EndActionSafetyMargin;
+        }
+
+        public static bool CanSpeakNow(
+            bool isCurrentVisit,
+            bool isClientArrived,
+            bool isClientBeingArrested,
+            bool isHandlingShootout,
+            bool isAboutToStartMainDialog,
+            bool isShot,
+            bool hasMainDialogue,
+            bool isMainDialogueStarted,
+            bool hasCurrentDialog,
+            bool hasPausedConversation,
+            bool isSecMonologuePlaying,
+            bool hasActiveChoiceBubbles,
+            bool hasPendingEndAction)
+        {
+            if (!isCurrentVisit)
+            {
+                return false;
+            }
+
+            if (!isClientArrived || isClientBeingArrested || isHandlingShootout)
+            {
+                return false;
+            }
+
+            if (isAboutToStartMainDialog || isShot)
+            {
+                return false;
+            }
+
+            if (hasMainDialogue && !isMainDialogueStarted)
+            {
+                return false;
+            }
+
+            if (hasCurrentDialog || hasPausedConversation || isSecMonologuePlaying)
+            {
+                return false;
+            }
+
+            if (hasActiveChoiceBubbles || hasPendingEndAction)
+            {
+                return false;
+            }
+
+            return true;
+        }
+    }
 }

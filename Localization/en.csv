@@ -43,3 +43,10 @@ pheromone_erode_hint,Spend 100 lust to corrupt into {0}
 pheromone_erode_title,Corruption
 pheromone_erode_done,The tentacle swallowed it whole and spat out something new.
 pheromone_erode_no_space,Not enough room; corruption did not start (lust not spent).
+erosion_blocked_event_hint,Cannot corrupt during inspection or special event
+erosion_blocked_event,Cannot corrupt during an inspection or special event.
+erosion_blocked_not_ready_hint,Visitor is not ready; cannot corrupt yet
+erosion_blocked_not_ready,The visitor is not ready; cannot corrupt yet.
+erosion_blocked_choice_hint,Dialogue choice in progress; finish it before corrupting
+erosion_blocked_choice,A dialogue choice is in progress; finish it before corrupting.
+erosion_fail_stayed,Erosion failed, but the visitor did not leave.

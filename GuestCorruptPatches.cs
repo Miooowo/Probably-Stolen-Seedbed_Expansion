@@ -18,7 +18,8 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return true;
             }
 
-            __result = !it.IsTag("ALREADY_CAPTURED");
+            __result = !it.IsTag("ALREADY_CAPTURED")
+                && GuestCorrupt.GetErosionBlockReason() == GuestErosionBlockReason.None;
             return false;
         }
     }
@@ -30,6 +31,15 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             if (GuestCorrupt.IsCurrentGuest(target))
             {
+                GuestErosionBlockReason blockReason = GuestCorrupt.GetErosionBlockReason();
+                if (blockReason != GuestErosionBlockReason.None)
+                {
+                    GuestCorrupt.ClearPending();
+                    ErosionBanner.Show(GuestCorrupt.BlockMessage(blockReason));
+                    __result = false;
+                    return false;
+                }
+
                 int charge = tentacle == null ? 0 : CorruptTentacle.GetCharge(tentacle);
                 if (!GuestChance.CanCorrupt(charge))
                 {
@@ -74,7 +84,9 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return true;
             }
 
-            if (item.IsTag("ALREADY_CAPTURED") || !GuestChance.CanCorrupt(CorruptTentacle.GetCharge(__instance)))
+            if (item.IsTag("ALREADY_CAPTURED")
+                || GuestCorrupt.GetErosionBlockReason() != GuestErosionBlockReason.None
+                || !GuestChance.CanCorrupt(CorruptTentacle.GetCharge(__instance)))
             {
                 __result = null;
                 return false;
@@ -268,6 +280,27 @@ namespace Lewd_Meme_Seedbed_Expansion
         }
     }
 
+    [HarmonyPatch(typeof(DialogUIManager), "OnCurrentTextDisplayed")]
+    static class CommonSenseTrackEndActionPatch
+    {
+        static void Prefix(DialogUIManager __instance)
+        {
+            if (__instance != null)
+            {
+                CommonSense.TrackEndAction(__instance.currentDialog);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Dialogue), nameof(Dialogue.ExecuteEndAction))]
+    static class CommonSenseCompleteEndActionPatch
+    {
+        static void Postfix(Dialogue __instance)
+        {
+            CommonSense.CompleteEndAction(__instance);
+        }
+    }
+
     [HarmonyPatch(typeof(StoreUIManager), "Update")]
     static class CommonSenseSpeechTickPatch
     {
@@ -339,8 +372,9 @@ namespace Lewd_Meme_Seedbed_Expansion
             GameItem tentacle = targetItem != null && TentacleEvolution.IsTentacle(targetItem) ? targetItem : sourceItem;
             int charge = tentacle == null ? 0 : CorruptTentacle.GetCharge(tentacle);
             bool captured = guest.IsTag("ALREADY_CAPTURED");
+            GuestErosionBlockReason blockReason = GuestCorrupt.GetErosionBlockReason();
             bool enoughLust = GuestChance.CanCorrupt(charge);
-            bool allowed = canInsert && !captured && enoughLust;
+            bool allowed = canInsert && !captured && blockReason == GuestErosionBlockReason.None && enoughLust;
 
             if (allowed)
             {
@@ -366,9 +400,23 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             if (!captured)
             {
-                // 成功率或淫力不足提示另起一行。AddLine 的换行要等下一次写入才进文本，横幅在这里就 Build，所以先断行。
+                // 禁止原因、成功率或淫力不足提示另起一行。AddLine 的换行要等下一次写入才进文本，横幅在这里就 Build，所以先断行。
                 customBuilder.NextLine();
-                if (enoughLust)
+                if (blockReason != GuestErosionBlockReason.None)
+                {
+                    customBuilder.AddLine(
+                        GuestCorrupt.BlockHint(blockReason),
+                        true,
+                        RenderHandler.ColorPalette.Red,
+                        true,
+                        false,
+                        false,
+                        false,
+                        (RenderHandler.ColorPalette)(-1),
+                        (RenderHandler.ColorPalette)(-1),
+                        (RenderHandler.ColorPalette)(-1));
+                }
+                else if (enoughLust)
                 {
                     GuestCorrupt.WriteChance(customBuilder, guest, tentacle, false);
                 }
@@ -390,6 +438,28 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             __result = customBuilder.Build();
             return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(MachineDnaManipulator), nameof(MachineDnaManipulator.GetIncompatibleDragTarget))]
+    static class BlockedGuestDragPatch
+    {
+        static void Postfix(GameItem dragged, GameItem hoveredItem, ref string reason, ref GameItem __result)
+        {
+            if (__result == null && GuestCorrupt.TryGetBlockedGuestDragTarget(dragged, hoveredItem, out string customReason))
+            {
+                reason = customReason;
+                __result = hoveredItem;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(MachineDnaManipulator), nameof(MachineDnaManipulator.CreateIncompatibleDragTooltip))]
+    static class BlockedGuestTooltipPatch
+    {
+        static bool Prefix(RichTextBuilder builder, GameItem dragged, GameItem machine, string reason, ref RichText __result)
+        {
+            return GuestCorrupt.TryBuildBlockedGuestDragTooltip(builder, dragged, machine, reason, ref __result);
         }
     }
 

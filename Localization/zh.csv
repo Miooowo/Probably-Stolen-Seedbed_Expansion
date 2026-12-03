@@ -43,3 +43,10 @@ pheromone_erode_hint,消耗 100 淫力，侵蚀为{0}
 pheromone_erode_title,侵蚀
 pheromone_erode_done,触手把那个东西整个吞了下去，重新吐出一件新的东西。
 pheromone_erode_no_space,放不下了，侵蚀没能开始（淫力未消耗）。
+erosion_blocked_event_hint,治安检查或特殊事件进行中，当前无法侵蚀
+erosion_blocked_event,治安检查或特殊事件进行中，当前无法侵蚀。
+erosion_blocked_not_ready_hint,访客尚未就位，当前无法侵蚀
+erosion_blocked_not_ready,访客尚未就位，当前无法侵蚀。
+erosion_blocked_choice_hint,对话选项进行中，请先完成对话再侵蚀
+erosion_blocked_choice,对话选项进行中，请先完成对话再侵蚀。
+erosion_fail_stayed,侵蚀失败，但访客并未离去。

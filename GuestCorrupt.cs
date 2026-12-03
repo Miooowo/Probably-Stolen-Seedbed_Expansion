@@ -24,6 +24,8 @@ namespace Lewd_Meme_Seedbed_Expansion
             "CONTRABAND_ITEM_TAG", "CONTRABAND_LEVEL", "STOLEN_TAG", "NOT_FOR_RESALE", "IMPORTANT_TAG"
         };
 
+        const string BlockedGuestDragReason = "seedbed_guest_erosion_blocked";
+
         static bool registered;
         static bool pendingSuccess;
         static string pendingText;
@@ -107,6 +109,23 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             try
             {
+                GuestErosionBlockReason blockReason = GetErosionBlockReason();
+                if (blockReason != GuestErosionBlockReason.None)
+                {
+                    builder.AddLine(
+                        BlockHint(blockReason),
+                        true,
+                        RenderHandler.ColorPalette.Red,
+                        true,
+                        false,
+                        false,
+                        false,
+                        (RenderHandler.ColorPalette)(-1),
+                        (RenderHandler.ColorPalette)(-1),
+                        (RenderHandler.ColorPalette)(-1));
+                    return;
+                }
+
                 int charge = tentacle == null ? -1 : CorruptTentacle.GetCharge(tentacle);
                 int chance = GuestChance.Of(
                     FactionReputation.Get(TentacleApi.GetFaction(item)),
@@ -262,6 +281,176 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             return item.uniqueId != 0 && item.uniqueId == guest.uniqueId;
+        }
+
+        public static GuestErosionBlockReason GetErosionBlockReason()
+        {
+            try
+            {
+                PlayerStore store = PlayerStore.Instance;
+                StoreClientInstance visit = store == null ? null : store.currentClientInstance;
+                StoreClient client = visit == null ? null : visit.GetClientBlueprint();
+                StoreUIManager storeUi = StoreUIManager.Instance;
+                DialogUIManager dialogUi = DialogUIManager.Instance;
+                bool hasActiveChoiceBubbles = HasActiveChoiceBubbles(dialogUi);
+                bool currentDialogHasChoices = dialogUi != null
+                    && dialogUi.currentDialog != null
+                    && dialogUi.currentDialog.choices != null
+                    && dialogUi.currentDialog.choices.Count > 0;
+                return GuestErosionRules.Evaluate(
+                    client != null,
+                    client == null ? 0 : (int)client.clientIntent,
+                    client != null && client.dismissable,
+                    store != null && store.isClientArrived,
+                    store != null && store.isClientBeingArrested,
+                    store != null && store.isHandlingShootout,
+                    storeUi != null && storeUi.isShot,
+                    hasActiveChoiceBubbles,
+                    currentDialogHasChoices,
+                    dialogUi != null && dialogUi.HasPausedConversation,
+                    dialogUi != null && dialogUi.isSecMonologuePlaying,
+                    CommonSense.HasPendingEndAction());
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 检查访客侵蚀状态失败: " + ex.Message);
+                return GuestErosionBlockReason.None;
+            }
+        }
+
+        public static bool CanFleeCurrentClient()
+        {
+            try
+            {
+                PlayerStore store = PlayerStore.Instance;
+                StoreClientInstance visit = store == null ? null : store.currentClientInstance;
+                StoreClient client = visit == null ? null : visit.GetClientBlueprint();
+                DialogUIManager dialogUi = DialogUIManager.Instance;
+                bool hasActiveChoiceBubbles = HasActiveChoiceBubbles(dialogUi);
+                bool currentDialogHasChoices = dialogUi != null
+                    && dialogUi.currentDialog != null
+                    && dialogUi.currentDialog.choices != null
+                    && dialogUi.currentDialog.choices.Count > 0;
+                return GuestErosionRules.CanFleeOnFailure(
+                    client != null,
+                    client == null ? 0 : (int)client.clientIntent,
+                    client != null && client.dismissable,
+                    hasActiveChoiceBubbles,
+                    currentDialogHasChoices,
+                    dialogUi != null && dialogUi.HasPausedConversation,
+                    dialogUi != null && dialogUi.isSecMonologuePlaying,
+                    CommonSense.HasPendingEndAction());
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static string BlockHint(GuestErosionBlockReason reason)
+        {
+            switch (reason)
+            {
+                case GuestErosionBlockReason.InspectionOrEvent:
+                    return Loc.Text("erosion_blocked_event_hint", "治安检查或特殊事件进行中，当前无法侵蚀");
+                case GuestErosionBlockReason.NotArrived:
+                    return Loc.Text("erosion_blocked_not_ready_hint", "访客尚未就位，当前无法侵蚀");
+                case GuestErosionBlockReason.DialogueChoiceActive:
+                    return Loc.Text("erosion_blocked_choice_hint", "对话选项进行中，请先完成对话再侵蚀");
+                default:
+                    return "";
+            }
+        }
+
+        public static string BlockMessage(GuestErosionBlockReason reason)
+        {
+            switch (reason)
+            {
+                case GuestErosionBlockReason.InspectionOrEvent:
+                    return Loc.Text("erosion_blocked_event", "治安检查或特殊事件进行中，当前无法侵蚀。");
+                case GuestErosionBlockReason.NotArrived:
+                    return Loc.Text("erosion_blocked_not_ready", "访客尚未就位，当前无法侵蚀。");
+                case GuestErosionBlockReason.DialogueChoiceActive:
+                    return Loc.Text("erosion_blocked_choice", "对话选项进行中，请先完成对话再侵蚀。");
+                default:
+                    return "";
+            }
+        }
+
+        public static bool TryGetBlockedGuestDragTarget(GameItem dragged, GameItem hoveredItem, out string reason)
+        {
+            reason = "";
+            if (!TryDragGuest(dragged, hoveredItem, out GameItem guest) || guest.IsTag("ALREADY_CAPTURED"))
+            {
+                return false;
+            }
+
+            if (GetErosionBlockReason() == GuestErosionBlockReason.None)
+            {
+                return false;
+            }
+
+            reason = BlockedGuestDragReason;
+            return true;
+        }
+
+        public static bool TryBuildBlockedGuestDragTooltip(RichTextBuilder builder, GameItem dragged, GameItem target, string reason, ref RichText __result)
+        {
+            if (reason != BlockedGuestDragReason || !TryDragGuest(dragged, target, out GameItem _))
+            {
+                return true;
+            }
+
+            GuestErosionBlockReason blockReason = GetErosionBlockReason();
+            if (blockReason == GuestErosionBlockReason.None)
+            {
+                return true;
+            }
+
+            if (builder == null)
+            {
+                builder = new RichTextBuilder(60);
+            }
+
+            builder.Clear();
+            string draggedName = dragged.GetDisplayName(true);
+            string ontoName = target.GetDisplayName(true);
+            builder.Add(
+                LocHelper.GetLocalizedMechanic("mech_drag_cant_use_on", draggedName, ontoName),
+                RenderHandler.ColorPalette.Red);
+            builder.NextLine();
+            builder.AddLine(
+                BlockHint(blockReason),
+                true,
+                RenderHandler.ColorPalette.Red,
+                true,
+                false,
+                false,
+                false,
+                (RenderHandler.ColorPalette)(-1),
+                (RenderHandler.ColorPalette)(-1),
+                (RenderHandler.ColorPalette)(-1));
+            __result = builder.Build();
+            return false;
+        }
+
+        static bool HasActiveChoiceBubbles(DialogUIManager ui)
+        {
+            if (ui == null || ui.dialogChoiceBubbles == null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < ui.dialogChoiceBubbles.Count; i++)
+            {
+                DialogChoiceBubble bubble = ui.dialogChoiceBubbles[i];
+                if (bubble != null && bubble.gameObject != null && bubble.gameObject.activeSelf)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public static void FinishDelivery(GameItem tentacle, bool spent)
@@ -506,6 +695,13 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return null;
             }
 
+            GuestErosionBlockReason blockReason = GetErosionBlockReason();
+            if (blockReason != GuestErosionBlockReason.None)
+            {
+                pendingFailText = BlockMessage(blockReason);
+                return null;
+            }
+
             string faction = TentacleApi.GetFaction(guest);
             string name = TentacleApi.GetName(guest);
             bool fed = SemenFed();
@@ -533,8 +729,16 @@ namespace Lewd_Meme_Seedbed_Expansion
                 bool intimidating = StartingPerk.IsIntimidating();
                 FactionReputation.Add(faction, -FailureCost.ReputationLoss(fed, intimidating));
                 GuestCrime.OnFailure(FailureCost.Crime(fed));
-                pendingFailText = Loc.Text("erosion_fail_fled", "侵蚀失败，顾客被你吓跑了。");
-                Flee();
+                if (CanFleeCurrentClient())
+                {
+                    pendingFailText = Loc.Text("erosion_fail_fled", "侵蚀失败，顾客被你吓跑了。");
+                    Flee();
+                }
+                else
+                {
+                    pendingFailText = Loc.Text("erosion_fail_stayed", "侵蚀失败，但访客并未离去。");
+                }
+
                 return null;
             }
 
