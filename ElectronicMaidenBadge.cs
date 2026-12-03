@@ -12,29 +12,21 @@ namespace Lewd_Meme_Seedbed_Expansion
     static class ElectronicMaidenBadge
     {
         const string BadgeObjectName = "ElectronicMaidenBadge";
-        const string BadgeTextObjectName = "ElectronicMaidenBadgeText";
-        const string PillSpriteName = "ElectronicMaidenBadgePill";
+        const string BadgeSpritePrefix = "ElectronicMaidenBadgeSprite_";
         const string MachineStatusModId = "MachineStatusBadges";
         const string MachineStatusOverlayName = "MachineStatusBadges overlay";
-
-        static readonly Color TextBaseColor = new Color(0.92f, 0.99f, 1f, 1f);
-        static readonly Color PillBaseColor = Color.white;
 
         sealed class BadgeNodes
         {
             public TreeNodeRender RealRoot;
-            public TreeNodeRender RealText;
             public TreeNodeRender FakeRoot;
-            public TreeNodeRender FakeText;
 
             public void Dispose()
             {
                 DestroyNode(RealRoot);
                 DestroyNode(FakeRoot);
                 RealRoot = null;
-                RealText = null;
                 FakeRoot = null;
-                FakeText = null;
             }
 
             static void DestroyNode(TreeNodeRender node)
@@ -46,13 +38,32 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
         }
 
+        sealed class CachedBadgeSprite
+        {
+            public Texture2D Texture;
+            public Sprite Sprite;
+
+            public void Dispose()
+            {
+                if (Sprite != null)
+                {
+                    UnityEngine.Object.Destroy(Sprite);
+                    Sprite = null;
+                }
+
+                if (Texture != null)
+                {
+                    UnityEngine.Object.Destroy(Texture);
+                    Texture = null;
+                }
+            }
+        }
+
         static bool enabled;
         static ConditionalWeakTable<GameItemElement, BadgeNodes> table = new ConditionalWeakTable<GameItemElement, BadgeNodes>();
         static readonly List<WeakReference<GameItemElement>> tracked = new List<WeakReference<GameItemElement>>();
         static readonly Vector3[] worldCornerScratch = new Vector3[4];
-
-        static Texture2D pillTexture;
-        static Sprite pillSprite;
+        static readonly Dictionary<string, CachedBadgeSprite> spriteCache = new Dictionary<string, CachedBadgeSprite>(StringComparer.Ordinal);
 
         static bool configSubscribed;
         static ConfigEntry<bool> msbShowStatus;
@@ -72,7 +83,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             enabled = false;
             UnhookMachineStatusConfig();
             DisposeAllTracked();
-            ReleasePillAsset();
+            ReleaseSpriteCache();
         }
 
         public static void Refresh(GameItemElement element)
@@ -110,7 +121,6 @@ namespace Lewd_Meme_Seedbed_Expansion
                     element.middle,
                     element.background,
                     ref nodes.RealRoot,
-                    ref nodes.RealText,
                     element,
                     label,
                     occupied,
@@ -121,7 +131,6 @@ namespace Lewd_Meme_Seedbed_Expansion
                     element.fakeMiddle,
                     element.fakeBackground,
                     ref nodes.FakeRoot,
-                    ref nodes.FakeText,
                     element,
                     label,
                     occupied,
@@ -160,7 +169,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             Color tint = element.background != null && element.background.image != null
                 ? element.background.image.color
                 : Color.white;
-            ApplyVisibilityAndTint(nodes.RealRoot, nodes.RealText, visible, tint);
+            ApplyVisibilityAndTint(nodes.RealRoot, visible, tint);
             if (visible)
             {
                 BringToFront(nodes.RealRoot);
@@ -194,11 +203,11 @@ namespace Lewd_Meme_Seedbed_Expansion
             {
                 string label = LabelText();
                 CornerOccupancy occupied = DetectOccupiedCorners(element);
-                UpdateSide(element.fakeMiddle, element.fakeBackground, ref nodes.FakeRoot, ref nodes.FakeText, element, label, occupied, true, tint);
+                UpdateSide(element.fakeMiddle, element.fakeBackground, ref nodes.FakeRoot, element, label, occupied, true, tint);
             }
             else
             {
-                ApplyVisibilityAndTint(nodes.FakeRoot, nodes.FakeText, false, tint);
+                ApplyVisibilityAndTint(nodes.FakeRoot, false, tint);
             }
         }
 
@@ -226,7 +235,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 : Color.white;
             string label = LabelText();
             CornerOccupancy occupied = DetectOccupiedCorners(element);
-            UpdateSide(element.fakeMiddle, element.fakeBackground, ref nodes.FakeRoot, ref nodes.FakeText, element, label, occupied, visible, tint);
+            UpdateSide(element.fakeMiddle, element.fakeBackground, ref nodes.FakeRoot, element, label, occupied, visible, tint);
         }
 
         public static void OnPinOverlay(GameItemElement element)
@@ -399,7 +408,6 @@ namespace Lewd_Meme_Seedbed_Expansion
             TreeNodeRender parent,
             TreeNodeRender background,
             ref TreeNodeRender root,
-            ref TreeNodeRender textNode,
             GameItemElement element,
             string label,
             CornerOccupancy occupied,
@@ -414,7 +422,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             if (root == null)
             {
                 CleanupOrphanNodes(parent);
-                if (!CreateBadgeNodes(parent, out root, out textNode))
+                if (!CreateBadgeNode(parent, out root))
                 {
                     return;
                 }
@@ -423,6 +431,15 @@ namespace Lewd_Meme_Seedbed_Expansion
             if (root.rectTransform.parent != parent.rectTransform)
             {
                 root.SetParent(parent);
+            }
+
+            Sprite sprite = GetOrCreateBadgeSprite(label);
+            if (root.image != null && root.image.sprite != sprite)
+            {
+                root.image.sprite = sprite;
+                root.image.type = Image.Type.Simple;
+                root.image.preserveAspect = false;
+                root.image.raycastTarget = false;
             }
 
             ComputeCardBounds(parent, background, element, out float originX, out float originY, out float cardW, out float cardH);
@@ -437,118 +454,52 @@ namespace Lewd_Meme_Seedbed_Expansion
             rt.sizeDelta = new Vector2(placement.Width, placement.Height);
             rt.anchoredPosition = new Vector2(originX + placement.X, originY - placement.YFromTop);
 
-            if (textNode != null && textNode.text != null)
-            {
-                TextMeshProUGUI tmp = textNode.text;
-                TMP_FontAsset resolvedFont = ResolveFont(tmp.font, label);
-                if (resolvedFont != null && tmp.font != resolvedFont)
-                {
-                    tmp.font = resolvedFont;
-                }
-
-                if (tmp.text != label)
-                {
-                    tmp.text = label;
-                }
-
-                tmp.enableAutoSizing = false;
-                tmp.fontSize = placement.FontSize;
-                tmp.fontStyle = FontStyles.Bold;
-                tmp.alignment = TextAlignmentOptions.Center;
-                tmp.enableWordWrapping = false;
-                tmp.overflowMode = TextOverflowModes.Overflow;
-                tmp.raycastTarget = false;
-            }
-
-            ApplyVisibilityAndTint(root, textNode, visible, tint);
+            ApplyVisibilityAndTint(root, visible, tint);
             if (visible)
             {
                 BringToFront(root);
             }
         }
 
-        static bool CreateBadgeNodes(TreeNodeRender parent, out TreeNodeRender root, out TreeNodeRender textNode)
+        // Single-Image badge node (no child TMP_Text) so Image-based BaseMeshEffect animations
+        // (such as Workshop 3845689275 ImmersiveItemUI IconPose) move frame and text as one locked quad.
+        static bool CreateBadgeNode(TreeNodeRender parent, out TreeNodeRender root)
         {
             root = null;
-            textNode = null;
             if (RenderHandler.current == null || parent == null)
             {
                 return false;
             }
 
-            TreeNodeRender pill = TreeNodeRender.Instantiate();
-            if (pill == null || pill.image == null || pill.rectTransform == null)
+            TreeNodeRender node = TreeNodeRender.Instantiate();
+            if (node == null || node.image == null || node.rectTransform == null)
             {
-                if (pill != null)
+                if (node != null)
                 {
-                    UnityEngine.Object.Destroy(pill.gameObject);
+                    UnityEngine.Object.Destroy(node.gameObject);
                 }
 
                 return false;
             }
 
-            pill.SetParent(parent);
-            pill.gameObject.name = BadgeObjectName;
-            pill.image.sprite = EnsurePillSprite();
-            pill.image.type = Image.Type.Sliced;
-            pill.image.pixelsPerUnitMultiplier = 1f;
-            pill.image.color = PillBaseColor;
-            pill.image.raycastTarget = false;
-            pill.image.enabled = false;
+            node.SetParent(parent);
+            node.gameObject.name = BadgeObjectName;
+            node.image.type = Image.Type.Simple;
+            node.image.preserveAspect = false;
+            node.image.color = Color.white;
+            node.image.raycastTarget = false;
+            node.image.enabled = false;
 
-            TreeNodeRender labelNode = TreeNodeRender.InstantiateText();
-            if (labelNode == null || labelNode.text == null || labelNode.rectTransform == null)
-            {
-                if (labelNode != null)
-                {
-                    UnityEngine.Object.Destroy(labelNode.gameObject);
-                }
-
-                UnityEngine.Object.Destroy(pill.gameObject);
-                return false;
-            }
-
-            labelNode.SetParent(pill);
-            labelNode.gameObject.name = BadgeTextObjectName;
-            RectTransform textRt = labelNode.rectTransform;
-            textRt.anchorMin = Vector2.zero;
-            textRt.anchorMax = Vector2.one;
-            textRt.pivot = new Vector2(0.5f, 0.5f);
-            textRt.offsetMin = new Vector2(1.5f, 0.5f);
-            textRt.offsetMax = new Vector2(-1.5f, -0.5f);
-            textRt.localScale = Vector3.one;
-            textRt.localEulerAngles = Vector3.zero;
-
-            TextMeshProUGUI tmp = labelNode.text;
-            tmp.color = TextBaseColor;
-            tmp.raycastTarget = false;
-            tmp.enabled = false;
-
-            root = pill;
-            textNode = labelNode;
+            root = node;
             return true;
         }
 
-        static void ApplyVisibilityAndTint(TreeNodeRender root, TreeNodeRender textNode, bool visible, Color itemTint)
+        static void ApplyVisibilityAndTint(TreeNodeRender root, bool visible, Color itemTint)
         {
             if (root != null && root.image != null)
             {
                 root.image.enabled = visible;
-                root.image.color = new Color(
-                    PillBaseColor.r * itemTint.r,
-                    PillBaseColor.g * itemTint.g,
-                    PillBaseColor.b * itemTint.b,
-                    PillBaseColor.a * itemTint.a);
-            }
-
-            if (textNode != null && textNode.text != null)
-            {
-                textNode.text.enabled = visible;
-                textNode.text.color = new Color(
-                    TextBaseColor.r * itemTint.r,
-                    TextBaseColor.g * itemTint.g,
-                    TextBaseColor.b * itemTint.b,
-                    TextBaseColor.a * itemTint.a);
+                root.image.color = itemTint;
             }
         }
 
@@ -669,7 +620,6 @@ namespace Lewd_Meme_Seedbed_Expansion
                         Image img = child.GetComponent<Image>();
                         if (img != null && img.enabled && msbConfig == null)
                         {
-                            // Fallback if overlay exists without ModConfig: reserve default 3830844233 corners.
                             occupied |= CornerOccupancy.TopRight | CornerOccupancy.BottomLeft;
                         }
 
@@ -679,7 +629,6 @@ namespace Lewd_Meme_Seedbed_Expansion
                     TextMeshProUGUI text = child.GetComponent<TextMeshProUGUI>();
                     if (text != null && text.enabled && !string.IsNullOrEmpty(text.text))
                     {
-                        // Vanilla stackCountText sits at TopLeft of middle.
                         occupied |= CornerOccupancy.TopLeft;
                     }
                 }
@@ -826,163 +775,68 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
         }
 
-        static TMP_FontAsset ResolveFont(TMP_FontAsset current, string label)
+        static Sprite GetOrCreateBadgeSprite(string label)
         {
-            if (FontSupports(current, label))
+            string key = string.IsNullOrWhiteSpace(label) ? "电子" : label.Trim();
+            if (spriteCache.TryGetValue(key, out CachedBadgeSprite cached) && cached.Sprite != null)
             {
-                return current;
+                return cached.Sprite;
             }
 
-            FontLoader loader = FontLoader.Instance;
-            if (loader != null)
+            BadgeBitmap bitmap = ElectronicBadgeRasterizer.Render(key);
+            int w = bitmap.Width;
+            int h = bitmap.Height;
+
+            // Unity Texture2D.SetPixels32 expects bottom-up row order (y = 0 is bottom edge).
+            Color32[] pixels = new Color32[w * h];
+            for (int yTop = 0; yTop < h; yTop++)
             {
-                bool hasCjk = ContainsCjk(label);
-                if (hasCjk && FontSupports(loader.simplifiedChineseFont, label))
+                int srcRow = yTop * w;
+                int dstRow = (h - 1 - yTop) * w;
+                for (int x = 0; x < w; x++)
                 {
-                    return loader.simplifiedChineseFont;
-                }
-
-                if (FontSupports(loader.notoSans_Bold, label))
-                {
-                    return loader.notoSans_Bold;
-                }
-
-                if (FontSupports(loader.notoSans, label))
-                {
-                    return loader.notoSans;
-                }
-
-                if (FontSupports(loader.simplifiedChineseFont, label))
-                {
-                    return loader.simplifiedChineseFont;
+                    BadgeRgba32 c = bitmap.PixelsTopDown[srcRow + x];
+                    pixels[dstRow + x] = new Color32(c.R, c.G, c.B, c.A);
                 }
             }
 
-            if (TMP_Settings.defaultFontAsset != null)
-            {
-                return TMP_Settings.defaultFontAsset;
-            }
-
-            return current;
-        }
-
-        static bool FontSupports(TMP_FontAsset font, string label)
-        {
-            if (font == null || string.IsNullOrEmpty(label))
-            {
-                return false;
-            }
-
-            try
-            {
-                return font.HasCharacters(label);
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        static bool ContainsCjk(string text)
-        {
-            if (string.IsNullOrEmpty(text))
-            {
-                return false;
-            }
-
-            for (int i = 0; i < text.Length; i++)
-            {
-                if (text[i] >= '\u2E80')
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        // Crisp 16x16 9-slice pixel-art chamfered pill:
-        // 1px dark outer rim (#0A0E18F0), 1px cyber-cyan frame (#48E0F5FF), dark slate fill (#161C2CEB).
-        static Sprite EnsurePillSprite()
-        {
-            if (pillSprite != null)
-            {
-                return pillSprite;
-            }
-
-            const int size = 16;
-            Color32 clear = new Color32(0, 0, 0, 0);
-            Color32 rim = new Color32(10, 14, 24, 240);
-            Color32 border = new Color32(72, 224, 245, 255);
-            Color32 fill = new Color32(22, 28, 44, 235);
-
-            Color32[] pixels = new Color32[size * size];
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    bool cornerOuter = (x == 0 || x == size - 1) && (y == 0 || y == size - 1);
-                    bool edgeOuter = x == 0 || x == size - 1 || y == 0 || y == size - 1;
-                    bool edgeInner = x == 1 || x == size - 2 || y == 1 || y == size - 2;
-
-                    Color32 c;
-                    if (cornerOuter)
-                    {
-                        c = clear;
-                    }
-                    else if (edgeOuter)
-                    {
-                        c = rim;
-                    }
-                    else if (edgeInner)
-                    {
-                        c = border;
-                    }
-                    else
-                    {
-                        c = fill;
-                    }
-
-                    pixels[y * size + x] = c;
-                }
-            }
-
-            pillTexture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
             {
                 filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Clamp,
                 anisoLevel = 0,
                 hideFlags = HideFlags.HideAndDontSave
             };
-            pillTexture.SetPixels32(pixels);
-            pillTexture.Apply(false, true);
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
 
-            pillSprite = Sprite.Create(
-                pillTexture,
-                new Rect(0f, 0f, size, size),
+            Sprite sprite = Sprite.Create(
+                tex,
+                new Rect(0f, 0f, w, h),
                 new Vector2(0.5f, 0.5f),
-                100f,
+                100f * bitmap.Scale,
                 0,
-                SpriteMeshType.FullRect,
-                new Vector4(2f, 2f, 2f, 2f));
-            pillSprite.name = PillSpriteName;
-            pillSprite.hideFlags = HideFlags.HideAndDontSave;
-            return pillSprite;
+                SpriteMeshType.FullRect);
+            sprite.name = BadgeSpritePrefix + key;
+            sprite.hideFlags = HideFlags.HideAndDontSave;
+
+            if (cached != null)
+            {
+                cached.Dispose();
+            }
+
+            spriteCache[key] = new CachedBadgeSprite { Texture = tex, Sprite = sprite };
+            return sprite;
         }
 
-        static void ReleasePillAsset()
+        static void ReleaseSpriteCache()
         {
-            if (pillSprite != null)
+            foreach (KeyValuePair<string, CachedBadgeSprite> kv in spriteCache)
             {
-                UnityEngine.Object.Destroy(pillSprite);
-                pillSprite = null;
+                kv.Value.Dispose();
             }
 
-            if (pillTexture != null)
-            {
-                UnityEngine.Object.Destroy(pillTexture);
-                pillTexture = null;
-            }
+            spriteCache.Clear();
         }
     }
 

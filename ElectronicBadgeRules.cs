@@ -206,39 +206,21 @@ namespace Lewd_Meme_Seedbed_Expansion
             float maxW = Math.Max(12f, safeW - EdgeMargin * 2f);
             float maxH = Math.Max(MinBadgeHeight, safeH - EdgeMargin * 2f);
 
-            float emWidth = EstimateTextEmWidth(label);
-            float targetFont = safeW >= 48f && safeH >= 48f ? LargeCardFontSize : SmallCardFontSize;
-            float fontSize = targetFont;
-            float rawWidth = (float)Math.Ceiling(emWidth * fontSize + HorizontalPadding);
-            if (rawWidth > maxW)
+            ElectronicBadgeRasterizer.MeasureBadgeCanvasSize(label, out float naturalW, out float naturalH);
+            float scale = 1f;
+            if (naturalW > maxW)
             {
-                float availText = Math.Max(4f, maxW - HorizontalPadding);
-                float scaled = availText / emWidth;
-                if (scaled < MinFontSize)
-                {
-                    scaled = MinFontSize;
-                }
-                else if (scaled > targetFont)
-                {
-                    scaled = targetFont;
-                }
-
-                fontSize = scaled;
-                rawWidth = maxW;
+                scale = Math.Min(scale, maxW / naturalW);
             }
 
-            float width = rawWidth > maxW ? maxW : rawWidth;
-            float height = (float)Math.Ceiling(fontSize + VerticalPadding);
-            if (height < MinBadgeHeight)
+            if (naturalH > maxH)
             {
-                height = MinBadgeHeight;
+                scale = Math.Min(scale, maxH / naturalH);
             }
 
-            float heightCap = Math.Min(MaxBadgeHeight, maxH);
-            if (height > heightCap)
-            {
-                height = heightCap;
-            }
+            float width = (float)Math.Round(naturalW * scale, 2);
+            float height = (float)Math.Round(naturalH * scale, 2);
+            float fontSize = (float)Math.Round(LargeCardFontSize * scale, 2);
 
             bool insetDodged;
             BadgeCorner corner = ChooseCorner(occupied, out insetDodged);

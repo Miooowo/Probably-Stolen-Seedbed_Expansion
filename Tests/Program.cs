@@ -187,7 +187,7 @@ static class Program
 
         var pNoMsb = ElectronicBadgeRules.ComputePlacement(64f, 64f, "电子", CornerOccupancy.None);
         Check(pNoMsb.Corner == BadgeCorner.TopLeft && !pNoMsb.InsetDodged, "无 3830844233 时默认放在左上角");
-        Check(pNoMsb.X == 1f && pNoMsb.YFromTop == 1f && pNoMsb.Width == 22f && pNoMsb.Height == 12f, "4x4 卡片中文「电子」角标尺寸与边距精准");
+        Check(pNoMsb.X == 1f && pNoMsb.YFromTop == 1f && pNoMsb.Width == 22f && pNoMsb.Height == 13f, "4x4 卡片中文「电子」角标尺寸与边距精准");
 
         var pWithDefaultMsb = ElectronicBadgeRules.ComputePlacement(64f, 64f, "电子", msbDefault);
         Check(pWithDefaultMsb.Corner == BadgeCorner.TopLeft && !pWithDefaultMsb.InsetDodged, "3830844233 默认配置下仍无重叠置于左上角");
@@ -211,10 +211,25 @@ static class Program
         Check(pInsetDodge.YFromTop == 13f && pInsetDodge.YFromTop + pInsetDodge.Height <= 63f, "纵向错位避开顶角 12px 区域且不越界");
 
         var pEnglish = ElectronicBadgeRules.ComputePlacement(64f, 64f, "ELEC", msbDefault);
-        Check(pEnglish.Corner == BadgeCorner.TopLeft && pEnglish.Width <= 30f && pEnglish.Width >= 20f && pEnglish.Height == 12f, "英文 ELEC 角标在 4x4 卡片上紧凑清晰");
+        Check(pEnglish.Corner == BadgeCorner.TopLeft && pEnglish.Width == 24f && pEnglish.Height == 13f, "英文 ELEC 角标在 4x4 卡片上紧凑清晰");
 
         var pSmallCard = ElectronicBadgeRules.ComputePlacement(32f, 48f, "电子", CornerOccupancy.None);
-        Check(pSmallCard.Width <= 30f && pSmallCard.Height <= 12f && pSmallCard.X + pSmallCard.Width <= 31f, "2x3 小卡片上角标自动缩放且不越界");
+        Check(pSmallCard.Width <= 30f && pSmallCard.Height <= 13f && pSmallCard.X + pSmallCard.Width <= 31f, "2x3 小卡片上角标不越界");
+
+        var pNarrowCard = ElectronicBadgeRules.ComputePlacement(18f, 32f, "ELEC", CornerOccupancy.None);
+        Check(pNarrowCard.Width <= 16f && pNarrowCard.Height < 13f && pNarrowCard.X + pNarrowCard.Width <= 17f, "超窄卡片上角标等比缩放且不越界");
+
+        // 单 Sprite 像素光栅化（3845689275 动效零错位 + 像素级居中与边框留白）
+        CheckRasterizedBadge("电子", 44, 26, 26, 12, "中文「电子」");
+        CheckRasterizedBadge("ELEC", 48, 26, 30, 10, "英文「ELEC」");
+        CheckRasterizedBadge("電子", 44, 26, 26, 12, "繁体「電子」回退");
+
+        BadgeBitmap zhBmp = ElectronicBadgeRasterizer.Render("电子");
+        Check(IsSameColor(zhBmp.GetPixelTopDown(0, 0), ElectronicBadgeRasterizer.ClearColor), "光栅化角标四角斜切透明");
+        Check(IsSameColor(zhBmp.GetPixelTopDown(2, 0), ElectronicBadgeRasterizer.RimColor), "光栅化角标外框为深暗描边");
+        Check(IsSameColor(zhBmp.GetPixelTopDown(2, 2), ElectronicBadgeRasterizer.BorderColor), "光栅化角标内框为赛博青边框");
+        Check(IsSameColor(zhBmp.GetPixelTopDown(zhBmp.TextLeft + 4, zhBmp.TextTop), ElectronicBadgeRasterizer.TextColor), "「电」顶部竖笔位于上缘（未上下颠倒）");
+        Check(IsSameColor(zhBmp.GetPixelTopDown(zhBmp.TextLeft + 5, zhBmp.TextTop + 11), ElectronicBadgeRasterizer.TextColor), "「电」底部弯钩位于下缘（未上下颠倒）");
 
         // 判定与格式化
         Check(GuestChance.Succeeds(2000, 0), "20% 时 0 成功");
@@ -261,6 +276,51 @@ static class Program
         }
 
         return false;
+    }
+
+    static void CheckRasterizedBadge(string label, int expectedW, int expectedH, int expectedTextW, int expectedTextH, string title)
+    {
+        BadgeBitmap bmp = ElectronicBadgeRasterizer.Render(label);
+        Check(bmp.Width == expectedW && bmp.Height == expectedH, title + " 位图尺寸精确");
+        Check(bmp.TextWidth == expectedTextW && bmp.TextHeight == expectedTextH, title + " 字形包围盒尺寸精确");
+
+        int minX = int.MaxValue;
+        int maxX = int.MinValue;
+        int minY = int.MaxValue;
+        int maxY = int.MinValue;
+        int inkCount = 0;
+        for (int y = 0; y < bmp.Height; y++)
+        {
+            for (int x = 0; x < bmp.Width; x++)
+            {
+                if (IsSameColor(bmp.GetPixelTopDown(x, y), ElectronicBadgeRasterizer.TextColor))
+                {
+                    inkCount++;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+
+        Check(inkCount > 0, title + " 包含可见文字像素");
+        int leftMargin = minX;
+        int rightMargin = bmp.Width - 1 - maxX;
+        int topMargin = minY;
+        int bottomMargin = bmp.Height - 1 - maxY;
+
+        Check(leftMargin == rightMargin, title + " 文字水平绝对居中（左右留白相等）");
+        Check(topMargin == bottomMargin, title + " 文字垂直绝对居中（上下留白相等）");
+
+        int frame = ElectronicBadgeRasterizer.FrameTexels;
+        Check(leftMargin - frame >= ElectronicBadgeRasterizer.MinPadXTexels && rightMargin - frame >= ElectronicBadgeRasterizer.MinPadXTexels, title + " 水平内边距不触碰赛博青边框");
+        Check(topMargin - frame >= ElectronicBadgeRasterizer.MinPadYTexels && bottomMargin - frame >= ElectronicBadgeRasterizer.MinPadYTexels, title + " 垂直内边距不触碰赛博青边框");
+    }
+
+    static bool IsSameColor(BadgeRgba32 a, BadgeRgba32 b)
+    {
+        return a.R == b.R && a.G == b.G && a.B == b.B && a.A == b.A;
     }
 
     static void Check(bool ok, string name)
