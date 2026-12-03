@@ -50,3 +50,10 @@ erosion_blocked_not_ready,The visitor is not ready; cannot corrupt yet.
 erosion_blocked_choice_hint,Dialogue choice in progress; finish it before corrupting
 erosion_blocked_choice,A dialogue choice is in progress; finish it before corrupting.
 erosion_fail_stayed,Erosion failed, but the visitor did not leave.
+familiar_body_name,Familiar Body
+familiar_body_row_label,Status
+familiar_body_tag,Familiar Body {0}
+familiar_body_banner_affection,Affection {0}
+familiar_body_tooltip,Familiar Body\nSeedbed Affection: {0}\nBargain Chance Bonus: {1} (max 50%)\nApplies only to captured visiting customers for Demand Discount and Add Markup (+0.25% per 1 affection).
+familiar_body_bargain_bonus,{0} accept chance from Familiar Body (Seedbed Affection {1})
+familiar_body_guest_line,Familiar Body: Bargain chance {0} (Seedbed Affection {1})

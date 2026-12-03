@@ -9,5 +9,6 @@
     <Compile Include="..\GuestChance.cs" />
     <Compile Include="..\ElectronicBadgeRasterizer.cs" />
     <Compile Include="..\ElectronicBadgeRules.cs" />
+    <Compile Include="..\FamiliarBodyRules.cs" />
   </ItemGroup>
 </Project>

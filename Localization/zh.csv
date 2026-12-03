@@ -50,3 +50,10 @@ erosion_blocked_not_ready,访客尚未就位，当前无法侵蚀。
 erosion_blocked_choice_hint,对话选项进行中，请先完成对话再侵蚀
 erosion_blocked_choice,对话选项进行中，请先完成对话再侵蚀。
 erosion_fail_stayed,侵蚀失败，但访客并未离去。
+familiar_body_name,熟络肉体
+familiar_body_row_label,状态
+familiar_body_tag,熟络肉体 {0}
+familiar_body_banner_affection,好感 {0}
+familiar_body_tooltip,熟络肉体\n当前苗床好感度：{0}\n议价成功率加成：{1}（上限 50%）\n仅对已被捕获的来访顾客生效，提升「要求进价折扣」与「增加售价」的成功率（每 1 点好感度 +0.25%）。
+familiar_body_bargain_bonus,{0} 接受概率来自熟络肉体（苗床好感度 {1}）
+familiar_body_guest_line,熟络肉体：议价成功率 {0}（苗床好感度 {1}）

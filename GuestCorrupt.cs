@@ -98,6 +98,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             if (guest)
             {
                 WriteGuestChance(builder, item, tentacle);
+                FamiliarBody.WriteGuestTooltip(builder, item);
             }
             else
             {
@@ -486,6 +487,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             pendingFaction = null;
+            FamiliarBody.InvalidateCache();
             if (!string.IsNullOrEmpty(pendingText))
             {
                 ErosionBanner.Show(pendingText);

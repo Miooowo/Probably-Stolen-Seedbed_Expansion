@@ -373,10 +373,191 @@ static class Program
             Math.Abs(CommonSenseSpeechRules.ComputeEndActionDeadline(10f, 99f) - 15.15f) < 0.0001f,
             "异常超大 endActionDelay 钳制到 5s 上限避免永久锁定");
 
+        // 熟络肉体 Buff：未捕获/好感度边界/小数精度/上限封顶
+        Check(FamiliarBodyRules.BonusBasisPoints(false, 0) == 0, "未捕获且 0 好感时熟络肉体加成为 0%");
+        Check(FamiliarBodyRules.BonusBasisPoints(false, 100) == 0, "未捕获即使 100 好感也不获得熟络肉体加成");
+        Check(FamiliarBodyRules.BonusBasisPoints(false, 300) == 0, "未捕获即使 300 好感也不获得熟络肉体加成");
+        Check(FamiliarBodyRules.BonusBasisPoints(true, -100) == 0, "已捕获负好感 -100 下限钳制为 0%");
+        Check(FamiliarBodyRules.BonusBasisPoints(true, -1) == 0, "已捕获负好感 -1 下限钳制为 0%");
+        Check(FamiliarBodyRules.BonusBasisPoints(true, int.MinValue) == 0, "已捕获 int.MinValue 好感安全钳制为 0%");
+        Check(FamiliarBodyRules.BonusBasisPoints(true, 0) == 0, "已捕获 0 好感加成为 0%");
+        Check(FamiliarBodyRules.BonusBasisPoints(true, 1) == 25, "已捕获 1 点好感提升 0.25%");
+        Check(FamiliarBodyRules.BonusBasisPoints(true, 2) == 50, "已捕获 2 点好感提升 0.5%");
+        Check(FamiliarBodyRules.BonusBasisPoints(true, 3) == 75, "已捕获 3 点好感提升 0.75%");
+        Check(FamiliarBodyRules.BonusBasisPoints(true, 4) == 100, "已捕获 4 点好感提升 1%");
+        Check(FamiliarBodyRules.BonusBasisPoints(true, 5) == 125, "已捕获 5 点好感提升 1.25%");
+        Check(FamiliarBodyRules.BonusBasisPoints(true, 100) == 2500, "已捕获 100 点好感提升 25%");
+        Check(FamiliarBodyRules.BonusBasisPoints(true, 199) == 4975, "已捕获 199 点好感提升 49.75%");
+        Check(FamiliarBodyRules.BonusBasisPoints(true, 200) == 5000, "已捕获 200 点好感达到 50% 上限");
+        Check(FamiliarBodyRules.BonusBasisPoints(true, 201) == 5000, "已捕获 201 点好感封顶 50%");
+        Check(FamiliarBodyRules.BonusBasisPoints(true, 999) == 5000, "已捕获 999 点好感封顶 50%");
+        Check(FamiliarBodyRules.BonusBasisPoints(true, int.MaxValue) == 5000, "已捕获 int.MaxValue 好感不溢出并封顶 50%");
+
+        // 熟络肉体格式化精度
+        Check(FamiliarBodyRules.FormatPercent(0) == "0%", "0 万分比格式化为 0%");
+        Check(FamiliarBodyRules.FormatPercent(25) == "0.25%", "25 万分比保留两位小数 0.25%");
+        Check(FamiliarBodyRules.FormatPercent(50) == "0.5%", "50 万分比保留一位小数 0.5%");
+        Check(FamiliarBodyRules.FormatPercent(75) == "0.75%", "75 万分比保留两位小数 0.75%");
+        Check(FamiliarBodyRules.FormatPercent(100) == "1%", "100 万分比无冗余小数 1%");
+        Check(FamiliarBodyRules.FormatPercent(1250) == "12.5%", "1250 万分比格式化为 12.5%");
+        Check(FamiliarBodyRules.FormatPercent(5000) == "50%", "5000 万分比格式化为 50%");
+        Check(FamiliarBodyRules.FormatSignedPercent(0) == "+0%", "0 符号格式为 +0%");
+        Check(FamiliarBodyRules.FormatSignedPercent(25) == "+0.25%", "25 符号格式为 +0.25%");
+        Check(FamiliarBodyRules.FormatSignedPercent(5000) == "+50%", "5000 符号格式为 +50%");
+
+        // 仅作用于「增加售价」(Markup) 与「要求进价折扣」(BuyingDiscount)
+        Check(FamiliarBodyRules.AppliesToBargainType(FamiliarBodyRules.BargainTypeMarkup), "熟络肉体作用于增加售价(Markup)");
+        Check(FamiliarBodyRules.AppliesToBargainType(FamiliarBodyRules.BargainTypeBuyingDiscount), "熟络肉体作用于要求进价折扣(BuyingDiscount)");
+        Check(!FamiliarBodyRules.AppliesToBargainType(FamiliarBodyRules.BargainTypeDiscount), "熟络肉体不作用于主动给折扣(Discount)");
+        Check(!FamiliarBodyRules.AppliesToBargainType(FamiliarBodyRules.BargainTypeBuyingMarkup), "熟络肉体不作用于提高收购价(BuyingMarkup)");
+        Check(!FamiliarBodyRules.AppliesToBargainType(FamiliarBodyRules.BargainTypeBlackmail), "熟络肉体不作用于勒索(Blackmail)");
+        Check(!FamiliarBodyRules.AppliesToBargainType(FamiliarBodyRules.BargainTypeThreaten), "熟络肉体不作用于威胁改造体(Threaten)");
+
+        // 多份同角色苗床好感度取值
+        int bestNone = FamiliarBodyRules.SelectBestAffection(Array.Empty<int>(), out bool capturedNone);
+        Check(!capturedNone && bestNone == 0, "空匹配列表判定为未捕获");
+        int bestNull = FamiliarBodyRules.SelectBestAffection(null, out bool capturedNull);
+        Check(!capturedNull && bestNull == 0, "null 匹配列表判定为未捕获");
+        int bestMulti = FamiliarBodyRules.SelectBestAffection(new[] { 12, 85, 40 }, out bool capturedMulti);
+        Check(capturedMulti && bestMulti == 85 && FamiliarBodyRules.BonusBasisPoints(capturedMulti, bestMulti) == 2125, "多份同角色苗床取最高好感度 85 (+21.25%)");
+        int bestAllNeg = FamiliarBodyRules.SelectBestAffection(new[] { -30, -5, -10 }, out bool capturedAllNeg);
+        Check(capturedAllNeg && bestAllNeg == -5 && FamiliarBodyRules.BonusBasisPoints(capturedAllNeg, bestAllNeg) == 0, "多份负好感苗床仍视为已捕获、取最大 -5 且加成钳制 0%");
+
+        // 进价折扣/增加售价概率合并、小数精度、三项和恒为 100% 与钳制
+        // 场景1：percent=25, rep=0, 非事件, 无DealMaker -> rawAccept=50, rawLeaveFloor=70；好感 1 (+0.25%) -> 接受 50.25%, 拒绝 19.75%, 离开 30%
+        int rawAccept25 = FamiliarBodyRules.RawBaseAcceptPercent(25, 0, false, 0);
+        int rawLeave25 = FamiliarBodyRules.RawLeaveFloorPercent(25, 0, false);
+        var odds1 = FamiliarBodyRules.ComputeOdds(rawAccept25, rawLeave25, 25, false, false, false);
+        Check(odds1.AcceptBp == 5025 && odds1.RefuseBp == 1975 && odds1.WalkOutBp == 3000, "好感 1 (+0.25%) 精确概率：接受 50.25% / 拒绝 19.75% / 离开 30%");
+        Check(odds1.AcceptBp + odds1.RefuseBp + odds1.WalkOutBp == 10000, "三项概率之和严格等于 100%");
+        Check(odds1.EvaluateRoll(5024) == FamiliarBodyBargainOutcome.Accept, "roll=5024 落在接受区间");
+        Check(odds1.EvaluateRoll(5025) == FamiliarBodyBargainOutcome.Reject, "roll=5025 落在拒绝区间");
+        Check(odds1.EvaluateRoll(6999) == FamiliarBodyBargainOutcome.Reject, "roll=6999 仍在拒绝区间");
+        Check(odds1.EvaluateRoll(7000) == FamiliarBodyBargainOutcome.WalkOut, "roll=7000 进入离开区间");
+
+        // 场景2：加成使接受率超过原版 leaveFloor（percent=50 -> rawAccept=0, rawLeaveFloor=40；好感 200 (+50%) -> 接受 50%, 拒绝 0%, 离开 50%）
+        int rawAccept50 = FamiliarBodyRules.RawBaseAcceptPercent(50, 0, false, 0);
+        int rawLeave50 = FamiliarBodyRules.RawLeaveFloorPercent(50, 0, false);
+        var odds2 = FamiliarBodyRules.ComputeOdds(rawAccept50, rawLeave50, 5000, false, false, false);
+        Check(odds2.AcceptBp == 5000 && odds2.RefuseBp == 0 && odds2.WalkOutBp == 5000, "接受率高于 leaveFloor 时拒绝率为 0%、离开率同步降至 50%");
+
+        // 场景3：高基础成功率超 100% 钳制为 100%（percent=10 -> rawAccept=80；+50% -> 100% / 0% / 0%）
+        var oddsCap = FamiliarBodyRules.ComputeOdds(80, 88, 5000, false, false, false);
+        Check(oddsCap.AcceptBp == 10000 && oddsCap.RefuseBp == 0 && oddsCap.WalkOutBp == 0, "最终成功率超 100% 时安全钳制到 100%");
+
+        // 场景4：低基础负值先加加成再钳制（percent=75 -> rawAccept=-50, repBonus=+16 -> raw=-34; +50% -> +16%）
+        var oddsLow = FamiliarBodyRules.ComputeOdds(-34, 26, 5000, false, false, false);
+        Check(oddsLow.AcceptBp == 1600 && oddsLow.RefuseBp == 1000 && oddsLow.WalkOutBp == 7400, "低基础负值按原版公式先加加成再钳制（-34% + 50% = 16%）");
+        var oddsStillZero = FamiliarBodyRules.ComputeOdds(-60, 10, 5000, false, false, false);
+        Check(oddsStillZero.AcceptBp == 0 && oddsStillZero.RefuseBp == 1000 && oddsStillZero.WalkOutBp == 9000, "加成后仍低于 0% 时安全钳制到 0%");
+
+        // 场景5：alwaysRejectBadBargain / staysAfterFailedBargain / 改造体 isAug
+        var oddsAlwaysReject = FamiliarBodyRules.ComputeOdds(80, 88, 5000, true, false, false);
+        Check(oddsAlwaysReject.AcceptBp == 0 && oddsAlwaysReject.AppliedBonusBp == 0 && oddsAlwaysReject.RefuseBp == 8800 && oddsAlwaysReject.WalkOutBp == 1200, "alwaysRejectBadBargain 顾客强制接受率 0% 且不套用加成");
+        var oddsStays = FamiliarBodyRules.ComputeOdds(50, 70, 25, false, true, false);
+        Check(oddsStays.AcceptBp == 5025 && oddsStays.RefuseBp == 4975 && oddsStays.WalkOutBp == 0, "staysAfterFailedBargain 顾客离开概率为 0% 且拒绝率补齐剩余概率");
+        var oddsAug = FamiliarBodyRules.ComputeOdds(80, 88, 5000, false, false, true);
+        Check(oddsAug.AcceptBp == 0 && oddsAug.RefuseBp == 10000 && oddsAug.WalkOutBp == 0 && oddsAug.AppliedBonusBp == 0, "改造体议价保持原版直接拒绝且不套用加成");
+
+        // 场景6：合成原版 roll 全矩阵验证（确保 OfferMarkup / DemandBuyingDiscount 原版分支与万分比结果 100% 一致）
+        VerifySyntheticRollMatrix();
+
+        // 苗床身份匹配边界：普通/特殊/杰克逊/导师/改造体/电子苗床/女儿/客人格/未持有/随机拾荒同名
+        Check(
+            FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, false, false, false, false, false, false, false, "艾米莉", "拾荒客（普通）"),
+            "普通已捕获顾客匹配持有同名同身份苗床");
+        Check(
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, false, false, false, false, false, false, false, "艾米莉", ""),
+            "无身份键的随机拾荒同名苗床不误判为已捕获顾客");
+        Check(
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, false, false, false, false, false, false, false, "艾米莉", "矿工"),
+            "不同身份的同名苗床不跨身份误匹配");
+        Check(
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, "艾米莉", "拾荒客（普通）", false, true, false, false, false, false, false, false, false, "艾米莉", "拾荒客（普通）"),
+            "未持有物品不计为已捕获苗床");
+        Check(
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, true, false, false, false, false, false, false, "艾米莉", "拾荒客（普通）"),
+            "客人格自身(MAIDEN_FROM_CLIENT)不计为已捕获苗床");
+        Check(
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, false, true, false, false, false, false, false, "艾米莉", "拾荒客（普通）"),
+            "女儿苗床不误判为已捕获顾客");
+        Check(
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, false, false, true, false, false, false, false, "艾米莉", "拾荒客（普通）"),
+            "电子苗床不误判为普通已捕获顾客");
+        Check(
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(true, false, false, false, "改造体甲", "改造体", true, true, false, false, true, true, false, false, false, "改造体甲", "改造体"),
+            "改造体访客不触发熟络肉体 Buff");
+        Check(
+            FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, true, false, true, "杰克逊博士", "special:inventor", true, true, false, false, false, false, true, false, true, "杰克逊博士", "special:inventor"),
+            "杰克逊博士匹配其已捕获苗床");
+        Check(
+            FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, true, true, "导师", "special:lewd_meme_SpecialNPC.mentor", true, true, false, false, false, false, false, true, true, "格蕾絲·莫爾", "special:lewd_meme_SpecialNPC.mentor"),
+            "导师按专属标记/身份键匹配导师苗床（即使展示名不同）");
+
         if (failures != 0)
         {
             Environment.ExitCode = 1;
         }
+    }
+
+    static void VerifySyntheticRollMatrix()
+    {
+        int[] rawAccepts = { -60, -20, 0, 20, 50, 80, 110 };
+        int[] rawLeaves = { -10, 10, 40, 70, 88, 105 };
+        int[] bonuses = { 25, 75, 1250, 5000 };
+        bool[] stayFlags = { false, true };
+
+        for (int a = 0; a < rawAccepts.Length; a++)
+        {
+            for (int l = 0; l < rawLeaves.Length; l++)
+            {
+                for (int b = 0; b < bonuses.Length; b++)
+                {
+                    for (int s = 0; s < stayFlags.Length; s++)
+                    {
+                        int num2 = rawAccepts[a];
+                        int num3 = rawLeaves[l];
+                        int bonus = bonuses[b];
+                        bool stays = stayFlags[s];
+
+                        var odds = FamiliarBodyRules.ComputeOdds(num2, num3, bonus, false, stays, false);
+                        if (odds.AcceptBp + odds.RefuseBp + odds.WalkOutBp != 10000)
+                        {
+                            Check(false, $"矩阵三项之和不为 100%: num2={num2} num3={num3} bonus={bonus} stays={stays}");
+                            return;
+                        }
+
+                        int[] sampleRolls = { 0, Math.Max(0, odds.AcceptBp - 1), Math.Min(9999, odds.AcceptBp), Math.Max(0, odds.AcceptBp + odds.RefuseBp - 1), Math.Min(9999, odds.AcceptBp + odds.RefuseBp), 9999 };
+                        for (int r = 0; r < sampleRolls.Length; r++)
+                        {
+                            var expected = odds.EvaluateRoll(sampleRolls[r]);
+                            int synthetic = FamiliarBodyRules.SyntheticVanillaRoll(expected, num3, stays);
+                            FamiliarBodyBargainOutcome actual;
+                            if (synthetic < num2)
+                            {
+                                actual = FamiliarBodyBargainOutcome.Accept;
+                            }
+                            else if (synthetic < num3 || stays)
+                            {
+                                actual = FamiliarBodyBargainOutcome.Reject;
+                            }
+                            else
+                            {
+                                actual = FamiliarBodyBargainOutcome.WalkOut;
+                            }
+
+                            if (actual != expected)
+                            {
+                                Check(false, $"合成原版 roll 不一致: num2={num2} num3={num3} bonus={bonus} stays={stays} expected={expected} actual={actual}");
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Check(true, "合成原版 roll 全矩阵验证（336 组边界场景与原版分支 100% 一致）");
     }
 
     static bool EvalBoolReduceOr(Func<string, bool> chain, string itemId)
