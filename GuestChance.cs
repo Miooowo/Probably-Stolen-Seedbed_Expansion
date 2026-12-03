@@ -235,12 +235,78 @@ namespace Lewd_Meme_Seedbed_Expansion
     //   硬门槛：喂满对应物品才启动；每苗床各自记一个 tick，每 2 天结算一次。
     public static class MaidenOutput
     {
+        public const string ElectronicId = "common_electronic";         // 普通电子零件
         public const string CappedId = "system_capped_neural_core";     // 限制AI芯片
         public const string UncappedId = "system_uncapped_neural_core"; // 不限制AI芯片
 
         public const int PartsThreshold = 5;   // 电子零件硬门槛（喂满 5 个）
         public const int CoresThreshold = 5;   // 限制AI芯片硬门槛（喂满 5 个）
         public const int Interval = 2;          // 每 2 天（每苗床自记 tick）
+
+        public static bool IsOutputItemId(string itemId)
+        {
+            return itemId == CappedId || itemId == UncappedId;
+        }
+
+        public static bool CanAcceptFeed(string itemId, int currentParts, int currentCores)
+        {
+            if (itemId == ElectronicId)
+            {
+                return currentParts < PartsThreshold;
+            }
+
+            if (itemId == CappedId)
+            {
+                return currentCores < CoresThreshold;
+            }
+
+            return false;
+        }
+
+        public static int NextTick(int currentTick, int dueCount, int placedCount)
+        {
+            int candidate = currentTick + 1;
+            if (dueCount > 0 && placedCount <= 0)
+            {
+                return currentTick;
+            }
+
+            return candidate;
+        }
+
+        public static TDelegate CombineUnique<TDelegate>(TDelegate existing, TDelegate handler)
+            where TDelegate : Delegate
+        {
+            if (handler == null)
+            {
+                return existing;
+            }
+
+            if (existing != null)
+            {
+                Delegate[] list = existing.GetInvocationList();
+                for (int i = 0; i < list.Length; i++)
+                {
+                    if (Equals(list[i], handler))
+                    {
+                        return existing;
+                    }
+                }
+            }
+
+            return (TDelegate)Delegate.Combine(existing, handler);
+        }
+
+        public static TDelegate RemoveHandler<TDelegate>(TDelegate existing, TDelegate handler)
+            where TDelegate : Delegate
+        {
+            if (existing == null || handler == null)
+            {
+                return existing;
+            }
+
+            return (TDelegate)Delegate.RemoveAll(existing, handler);
+        }
 
         // 第 tick 夜应产出的物品 id（硬门槛 + 周期，无随机）。
         public static List<string> Due(int parts, int cores, int tick)

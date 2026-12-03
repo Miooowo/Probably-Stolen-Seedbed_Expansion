@@ -277,6 +277,16 @@ namespace Lewd_Meme_Seedbed_Expansion
         }
     }
 
+    [HarmonyPatch(typeof(TentacleBody), "BuildWindow")]
+    [HarmonyPriority(Priority.Last)]
+    static class TentacleBodyBuildWindowPatch
+    {
+        static void Postfix(List<GameGridInventory> grids)
+        {
+            ElectronicMaiden.AllowOutputGrids(grids);
+        }
+    }
+
     [HarmonyPatch(typeof(TentacleBody), "NightlyTick")]
     [HarmonyPriority(Priority.Last)]
     static class ElectronicMaidenSettlePatch
@@ -411,15 +421,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return true;
             }
 
-            try
-            {
-                __result = GeneralHelper.IsItemOwned(electronicPart) && GeneralHelper.IsItemOwned(target);
-            }
-            catch
-            {
-                __result = false;
-            }
-
+            __result = ElectronicMaiden.CanFeed(electronicPart, target);
             return false;
         }
     }

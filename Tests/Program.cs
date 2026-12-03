@@ -116,6 +116,55 @@ static class Program
         var coresOnly = MaidenOutput.Due(4, 5, 2);
         Check(coresOnly.Count == 1 && coresOnly[0] == MaidenOutput.UncappedId, "零件未满时只按已喂满的神经核心产出");
 
+        // 电子苗床产出白名单、委托幂等合并/卸载、满格重试周期与喂养上限判定
+        Check(MaidenOutput.IsOutputItemId(MaidenOutput.CappedId), "白名单放行受限神经核心");
+        Check(MaidenOutput.IsOutputItemId(MaidenOutput.UncappedId), "白名单放行无限制神经核心");
+        Check(!MaidenOutput.IsOutputItemId(null), "白名单拒绝 null 物品 ID");
+        Check(!MaidenOutput.IsOutputItemId(""), "白名单拒绝空物品 ID");
+        Check(!MaidenOutput.IsOutputItemId("wondrous_milk"), "电子苗床白名单不直接代判牛奶（由主模组委托负责）");
+        Check(!MaidenOutput.IsOutputItemId("tentacle_semen"), "电子苗床白名单不直接代判精液（由主模组委托负责）");
+        Check(!MaidenOutput.IsOutputItemId(MaidenOutput.ElectronicId), "白名单拒绝普通电子零件");
+        Check(!MaidenOutput.IsOutputItemId("SYSTEM_CAPPED_NEURAL_CORE"), "白名单严格区分大小写");
+
+        Func<string, bool> baseGrid = id => id == "wondrous_milk" || id == "tentacle_semen";
+        Func<string, bool> broodGrid = id => id == "brood_egg";
+        Func<string, bool> neuralGrid = MaidenOutput.IsOutputItemId;
+        Func<string, bool> chain = MaidenOutput.CombineUnique(baseGrid, broodGrid);
+        chain = MaidenOutput.CombineUnique(chain, neuralGrid);
+        chain = MaidenOutput.CombineUnique(chain, neuralGrid);
+        chain = MaidenOutput.CombineUnique(chain, neuralGrid);
+        Check(chain.GetInvocationList().Length == 3, "CombineUnique 多次挂载同一委托不产生重复项");
+        Check(EvalBoolReduceOr(chain, "wondrous_milk"), "合并后 BoolReduceOR 仍放行主模组牛奶");
+        Check(EvalBoolReduceOr(chain, "tentacle_semen"), "合并后 BoolReduceOR 仍放行主模组精液");
+        Check(EvalBoolReduceOr(chain, "brood_egg"), "合并后 BoolReduceOR 兼容其他扩展模组产物");
+        Check(EvalBoolReduceOr(chain, MaidenOutput.CappedId), "合并后 BoolReduceOR 放行受限神经核心");
+        Check(EvalBoolReduceOr(chain, MaidenOutput.UncappedId), "合并后 BoolReduceOR 放行无限制神经核心");
+        Check(!EvalBoolReduceOr(chain, "common_electronic"), "合并后 BoolReduceOR 仍拒绝无关物品");
+
+        Func<string, bool> afterRemove = MaidenOutput.RemoveHandler(chain, neuralGrid);
+        Check(afterRemove != null && afterRemove.GetInvocationList().Length == 2, "RemoveHandler 精确移除己方委托并保留其他模组委托");
+        Check(EvalBoolReduceOr(afterRemove, "wondrous_milk") && EvalBoolReduceOr(afterRemove, "brood_egg"), "移除后主模组与其他模组白名单不受影响");
+        Check(!EvalBoolReduceOr(afterRemove, MaidenOutput.CappedId) && !EvalBoolReduceOr(afterRemove, MaidenOutput.UncappedId), "移除后不再放行神经核心");
+        Check(MaidenOutput.CombineUnique(baseGrid, null) == baseGrid, "CombineUnique 传入 null 委托时保持原链");
+        Check(MaidenOutput.RemoveHandler((Func<string, bool>)null, neuralGrid) == null, "RemoveHandler 传入 null 原链时安全返回 null");
+
+        Check(MaidenOutput.NextTick(0, 0, 0) == 1, "奇数夜无产出时 tick 正常推进到 1");
+        Check(MaidenOutput.NextTick(1, 1, 1) == 2, "偶数夜成功放置产出时 tick 正常推进到 2");
+        Check(MaidenOutput.NextTick(1, 1, 0) == 1, "偶数夜所有产出无处安放时保留 tick 以便下夜重试");
+        Check(MaidenOutput.NextTick(1, 2, 0) == 1, "偶数夜双产出均无处安放时保留 tick 以便下夜重试");
+        Check(MaidenOutput.NextTick(1, 2, 1) == 2, "偶数夜部分产出已放置时推进 tick 避免重复刷物");
+
+        Check(MaidenOutput.CanAcceptFeed(MaidenOutput.ElectronicId, 0, 5), "电子零件 0/5 且核心已满时仍可喂电子零件");
+        Check(MaidenOutput.CanAcceptFeed(MaidenOutput.ElectronicId, 4, 0), "电子零件 4/5 时可喂电子零件");
+        Check(!MaidenOutput.CanAcceptFeed(MaidenOutput.ElectronicId, 5, 0), "电子零件 5/5 满额后拒绝继续高亮可喂");
+        Check(!MaidenOutput.CanAcceptFeed(MaidenOutput.ElectronicId, 6, 0), "电子零件超额时同样拒绝继续高亮可喂");
+        Check(MaidenOutput.CanAcceptFeed(MaidenOutput.CappedId, 5, 0), "电子零件已满且神经核心 0/5 时可喂受限神经核心");
+        Check(MaidenOutput.CanAcceptFeed(MaidenOutput.CappedId, 0, 4), "神经核心 4/5 时可喂受限神经核心");
+        Check(!MaidenOutput.CanAcceptFeed(MaidenOutput.CappedId, 0, 5), "神经核心 5/5 满额后拒绝继续高亮可喂");
+        Check(!MaidenOutput.CanAcceptFeed(MaidenOutput.UncappedId, 0, 0), "不可喂养无限制神经核心");
+        Check(!MaidenOutput.CanAcceptFeed("rare_electronic", 0, 0), "不可喂养稀有电子零件");
+        Check(!MaidenOutput.CanAcceptFeed(null, 0, 0), "不可喂养 null 物品 ID");
+
         // 判定与格式化
         Check(GuestChance.Succeeds(2000, 0), "20% 时 0 成功");
         Check(GuestChance.Succeeds(2000, 1999), "20% 时最后一档成功");
@@ -142,6 +191,25 @@ static class Program
         {
             Environment.ExitCode = 1;
         }
+    }
+
+    static bool EvalBoolReduceOr(Func<string, bool> chain, string itemId)
+    {
+        if (chain == null)
+        {
+            return true;
+        }
+
+        Delegate[] list = chain.GetInvocationList();
+        for (int i = 0; i < list.Length; i++)
+        {
+            if (((Func<string, bool>)list[i])(itemId))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     static void Check(bool ok, string name)
