@@ -11,6 +11,7 @@ erosion_chance,侵蚀成功率 {0}
 maiden_customer,顾客：{0}
 electronic_parts,电子零件 {0}/{1}
 neural_cores,神经核心 {0}/{1}
+electronic_badge,电子
 seedbed_bay,苗床区
 erosion_fail_augment,侵蚀失败，改造体被击杀。
 erosion_fail_fled,侵蚀失败，顾客被你吓跑了。

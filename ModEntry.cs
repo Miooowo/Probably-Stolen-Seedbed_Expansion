@@ -17,10 +17,12 @@ namespace Lewd_Meme_Seedbed_Expansion
             GuestCorrupt.Register();
             TentacleEvolution.RefreshAllLive();
             ElectronicMaiden.AttachAllOutputs();
+            ElectronicMaidenBadge.Enable();
         }
 
         public void OnDisable()
         {
+            ElectronicMaidenBadge.Disable();
             ElectronicMaiden.DetachAllOutputs();
             OriginPheromone.Stop();
             GuestCorrupt.Unregister();

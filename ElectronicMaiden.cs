@@ -24,6 +24,7 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             maiden.EnableTag(Marker);
             Bind(maiden);
+            ElectronicMaidenBadge.Refresh(maiden as GameItemElement);
         }
 
         public static void OnLoad(GameItem item)
@@ -36,6 +37,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             if (item.IsTag(Marker))
             {
                 Bind(item);
+                ElectronicMaidenBadge.Refresh(item as GameItemElement);
             }
 
             if (item.identifier == TentacleBodyId)

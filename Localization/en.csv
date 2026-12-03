@@ -11,6 +11,7 @@ erosion_chance,Erosion chance {0}
 maiden_customer,Customer: {0}
 electronic_parts,Electronic parts {0}/{1}
 neural_cores,Neural cores {0}/{1}
+electronic_badge,ELEC
 seedbed_bay,Seedbed bay
 erosion_fail_augment,Erosion failed. The augment was destroyed.
 erosion_fail_fled,Erosion failed. The customer fled in fear.

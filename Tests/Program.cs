@@ -165,6 +165,57 @@ static class Program
         Check(!MaidenOutput.CanAcceptFeed("rare_electronic", 0, 0), "不可喂养稀有电子零件");
         Check(!MaidenOutput.CanAcceptFeed(null, 0, 0), "不可喂养 null 物品 ID");
 
+        // 电子苗床「电子」角标资格、3830844233 角落解析与防重叠布局
+        Check(ElectronicBadgeRules.ShouldShow(true, false), "带 ELECTRONIC_MAIDEN 标记的非调试物品显示电子角标");
+        Check(!ElectronicBadgeRules.ShouldShow(false, false), "普通苗床/普通物品不显示电子角标");
+        Check(!ElectronicBadgeRules.ShouldShow(true, true), "调试菜单预览不显示电子角标");
+
+        Check(ElectronicBadgeRules.ParseMachineStatusCorner("左上角 / Top left", BadgeCorner.TopRight) == BadgeCorner.TopLeft, "解析 3830844233 左上角配置");
+        Check(ElectronicBadgeRules.ParseMachineStatusCorner("右上角 / Top right", BadgeCorner.TopLeft) == BadgeCorner.TopRight, "解析 3830844233 右上角配置");
+        Check(ElectronicBadgeRules.ParseMachineStatusCorner("左下角 / Bottom left", BadgeCorner.TopRight) == BadgeCorner.BottomLeft, "解析 3830844233 左下角配置");
+        Check(ElectronicBadgeRules.ParseMachineStatusCorner("右下角 / Bottom right", BadgeCorner.TopRight) == BadgeCorner.BottomRight, "解析 3830844233 右下角配置");
+        Check(ElectronicBadgeRules.ParseMachineStatusCorner(null, BadgeCorner.TopRight) == BadgeCorner.TopRight, "空配置回退到默认角落");
+        Check(ElectronicBadgeRules.ParseMachineStatusCorner("unknown", BadgeCorner.BottomLeft) == BadgeCorner.BottomLeft, "未知配置回退到默认角落");
+
+        Check(ElectronicBadgeRules.OccupiedByMachineStatusBadges(false, true, "左上角 / Top left", true, "右上角 / Top right") == CornerOccupancy.None, "未安装 3830844233 时不占用任何角落");
+        var msbDefault = ElectronicBadgeRules.OccupiedByMachineStatusBadges(true, true, "右上角 / Top right", true, "左下角 / Bottom left");
+        Check(msbDefault == (CornerOccupancy.TopRight | CornerOccupancy.BottomLeft), "3830844233 默认占用右上角与左下角");
+        var msbOnlyStatusTopLeft = ElectronicBadgeRules.OccupiedByMachineStatusBadges(true, true, "左上角 / Top left", false, "左下角 / Bottom left");
+        Check(msbOnlyStatusTopLeft == CornerOccupancy.TopLeft, "3830844233 关闭数值角标且状态在左上角时仅占用左上角");
+        var msbBothOff = ElectronicBadgeRules.OccupiedByMachineStatusBadges(true, false, "左上角 / Top left", false, "右上角 / Top right");
+        Check(msbBothOff == CornerOccupancy.None, "3830844233 两类角标均关闭时不占用角落");
+
+        var pNoMsb = ElectronicBadgeRules.ComputePlacement(64f, 64f, "电子", CornerOccupancy.None);
+        Check(pNoMsb.Corner == BadgeCorner.TopLeft && !pNoMsb.InsetDodged, "无 3830844233 时默认放在左上角");
+        Check(pNoMsb.X == 1f && pNoMsb.YFromTop == 1f && pNoMsb.Width == 22f && pNoMsb.Height == 12f, "4x4 卡片中文「电子」角标尺寸与边距精准");
+
+        var pWithDefaultMsb = ElectronicBadgeRules.ComputePlacement(64f, 64f, "电子", msbDefault);
+        Check(pWithDefaultMsb.Corner == BadgeCorner.TopLeft && !pWithDefaultMsb.InsetDodged, "3830844233 默认配置下仍无重叠置于左上角");
+
+        var msbTopLeftAndBottomLeft = ElectronicBadgeRules.OccupiedByMachineStatusBadges(true, true, "左上角 / Top left", true, "左下角 / Bottom left");
+        var pDodgeToTopRight = ElectronicBadgeRules.ComputePlacement(64f, 64f, "电子", msbTopLeftAndBottomLeft);
+        Check(pDodgeToTopRight.Corner == BadgeCorner.TopRight && !pDodgeToTopRight.InsetDodged, "3830844233 移到左上角时自动避让到右上角");
+        Check(pDodgeToTopRight.X == 64f - 1f - pDodgeToTopRight.Width && pDodgeToTopRight.YFromTop == 1f, "右上角定位紧贴右缘 1px 边距");
+
+        var pDodgeToBottomRight = ElectronicBadgeRules.ComputePlacement(64f, 64f, "电子", CornerOccupancy.TopLeft | CornerOccupancy.TopRight | CornerOccupancy.BottomLeft);
+        Check(pDodgeToBottomRight.Corner == BadgeCorner.BottomRight && !pDodgeToBottomRight.InsetDodged, "左上/右上/左下均被占用时避让到右下角");
+        Check(pDodgeToBottomRight.X == 64f - 1f - pDodgeToBottomRight.Width && pDodgeToBottomRight.YFromTop == 64f - 1f - pDodgeToBottomRight.Height, "右下角定位紧贴右下 1px 边距");
+
+        var pDodgeToBottomLeft = ElectronicBadgeRules.ComputePlacement(64f, 64f, "电子", CornerOccupancy.TopLeft | CornerOccupancy.TopRight | CornerOccupancy.BottomRight);
+        Check(pDodgeToBottomLeft.Corner == BadgeCorner.BottomLeft && !pDodgeToBottomLeft.InsetDodged, "仅左下角空闲时避让到左下角");
+        Check(pDodgeToBottomLeft.X == 1f && pDodgeToBottomLeft.YFromTop == 64f - 1f - pDodgeToBottomLeft.Height, "左下角定位紧贴左下 1px 边距");
+
+        var allOccupied = CornerOccupancy.TopLeft | CornerOccupancy.TopRight | CornerOccupancy.BottomLeft | CornerOccupancy.BottomRight;
+        var pInsetDodge = ElectronicBadgeRules.ComputePlacement(64f, 64f, "电子", allOccupied);
+        Check(pInsetDodge.Corner == BadgeCorner.TopLeft && pInsetDodge.InsetDodged, "四角全占时触发纵向错位避让");
+        Check(pInsetDodge.YFromTop == 13f && pInsetDodge.YFromTop + pInsetDodge.Height <= 63f, "纵向错位避开顶角 12px 区域且不越界");
+
+        var pEnglish = ElectronicBadgeRules.ComputePlacement(64f, 64f, "ELEC", msbDefault);
+        Check(pEnglish.Corner == BadgeCorner.TopLeft && pEnglish.Width <= 30f && pEnglish.Width >= 20f && pEnglish.Height == 12f, "英文 ELEC 角标在 4x4 卡片上紧凑清晰");
+
+        var pSmallCard = ElectronicBadgeRules.ComputePlacement(32f, 48f, "电子", CornerOccupancy.None);
+        Check(pSmallCard.Width <= 30f && pSmallCard.Height <= 12f && pSmallCard.X + pSmallCard.Width <= 31f, "2x3 小卡片上角标自动缩放且不越界");
+
         // 判定与格式化
         Check(GuestChance.Succeeds(2000, 0), "20% 时 0 成功");
         Check(GuestChance.Succeeds(2000, 1999), "20% 时最后一档成功");
