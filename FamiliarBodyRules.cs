@@ -47,14 +47,20 @@ namespace Lewd_Meme_Seedbed_Expansion
 
     // 「熟络肉体」Buff 纯规则层（无 Unity / Harmony 依赖，供单元测试直接覆盖）：
     //   - 仅对当前已被捕获为苗床的来访顾客生效。
-    //   - 每 1 点苗床好感度提升 0.25%（25 万分比）议价成功率，下限 0%，上限 50%（5000 万分比，好感 >= 200 封顶）。
-    //   - 仅作用于「增加售价」(Markup = 1) 与「要求进价折扣」(BuyingDiscount = 3)。
+    //   - 每 1 点苗床好感度提升 0.5%（50 万分比）议价预算，下限 0%，上限 100%（10000 万分比，好感 >= 200 封顶）；
+    //     预算加成按 预算 × (1 + 加成) 乘在顾客 clientBudget 上。
+    //   - 每 1 点苗床信任度提升 0.5%（50 万分比）议价成功率，下限 0%，上限 60%（6000 万分比，信任 >= 120 封顶）。
+    //   - 成功率仅作用于「增加售价」(Markup = 1) 与「要求进价折扣」(BuyingDiscount = 3)。
     //   - 实际判定与 UI 显示统一基于万分比 [0, 10000]，确保小数精度完全一致。
     public static class FamiliarBodyRules
     {
         public const int BasisPointsFull = 10000;
-        public const int BonusPerAffectionBp = 25;
-        public const int MaxBonusBp = 5000;
+
+        public const int BudgetBonusPerAffectionBp = 50;
+        public const int MaxBudgetBonusBp = 10000;
+
+        public const int SuccessBonusPerTrustBp = 50;
+        public const int MaxSuccessBonusBp = 6000;
 
         // 对应 Assembly-CSharp.BargainType 枚举值
         public const int BargainTypeDiscount = 0;
@@ -69,42 +75,107 @@ namespace Lewd_Meme_Seedbed_Expansion
             return bargainType == BargainTypeMarkup || bargainType == BargainTypeBuyingDiscount;
         }
 
-        public static int BonusBasisPoints(bool isCaptured, int affection)
+        public static int BudgetBonusBasisPoints(bool isCaptured, int affection)
         {
             if (!isCaptured || affection <= 0)
             {
                 return 0;
             }
 
-            long raw = (long)affection * BonusPerAffectionBp;
-            if (raw >= MaxBonusBp)
+            long raw = (long)affection * BudgetBonusPerAffectionBp;
+            if (raw >= MaxBudgetBonusBp)
             {
-                return MaxBonusBp;
+                return MaxBudgetBonusBp;
             }
 
             return (int)raw;
         }
 
-        // 多份同角色苗床并存时，取最高好感度；无匹配时 captured=false。
-        public static int SelectBestAffection(IEnumerable<int> matchedAffections, out bool captured)
+        public static int SuccessBonusBasisPoints(bool isCaptured, int trust)
+        {
+            if (!isCaptured || trust <= 0)
+            {
+                return 0;
+            }
+
+            long raw = (long)trust * SuccessBonusPerTrustBp;
+            if (raw >= MaxSuccessBonusBp)
+            {
+                return MaxSuccessBonusBp;
+            }
+
+            return (int)raw;
+        }
+
+        // 预算 × (1 + 加成)；结果钳制到 [0, int.MaxValue]，避免负价或溢出。
+        public static int ScaleBudget(int baseBudget, int budgetBonusBp)
+        {
+            if (baseBudget <= 0)
+            {
+                return 0;
+            }
+
+            int applied = ClampInt(budgetBonusBp, 0, MaxBudgetBonusBp);
+            if (applied <= 0)
+            {
+                return baseBudget;
+            }
+
+            double scaled = baseBudget * (1.0 + applied / (double)BasisPointsFull);
+            if (scaled <= 0.0)
+            {
+                return 0;
+            }
+
+            if (scaled >= int.MaxValue)
+            {
+                return int.MaxValue;
+            }
+
+            return (int)Math.Round(scaled, MidpointRounding.ToEven);
+        }
+
+        public static int BudgetBonusAmount(int baseBudget, int budgetBonusBp)
+        {
+            int scaled = ScaleBudget(baseBudget, budgetBonusBp);
+            if (baseBudget <= 0)
+            {
+                return 0;
+            }
+
+            return scaled - baseBudget;
+        }
+
+        // 多份同角色苗床并存时，取最高好感度/信任度；无匹配时 captured=false。
+        public static int SelectBestStat(IEnumerable<int> matchedValues, out bool captured)
         {
             captured = false;
-            if (matchedAffections == null)
+            if (matchedValues == null)
             {
                 return 0;
             }
 
             int best = int.MinValue;
-            foreach (int affection in matchedAffections)
+            foreach (int value in matchedValues)
             {
-                if (!captured || affection > best)
+                if (!captured || value > best)
                 {
-                    best = affection;
+                    best = value;
                     captured = true;
                 }
             }
 
             return captured ? best : 0;
+        }
+
+        public static int SelectBestAffection(IEnumerable<int> matchedAffections, out bool captured)
+        {
+            return SelectBestStat(matchedAffections, out captured);
+        }
+
+        public static int SelectBestTrust(IEnumerable<int> matchedTrusts, out bool captured)
+        {
+            return SelectBestStat(matchedTrusts, out captured);
         }
 
         public static int RawBaseAcceptPercent(int percent, int factionRepBonus, bool isEventCustomer, int dealMakerBonus)
@@ -126,7 +197,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         public static FamiliarBodyBargainOdds ComputeOdds(
             int rawBaseAcceptPercent,
             int rawLeaveFloorPercent,
-            int bonusBp,
+            int successBonusBp,
             bool alwaysRejectBadBargain,
             bool staysAfterFailedBargain,
             bool isAug)
@@ -144,7 +215,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
             else
             {
-                appliedBonus = ClampInt(bonusBp, 0, MaxBonusBp);
+                appliedBonus = ClampInt(successBonusBp, 0, MaxSuccessBonusBp);
                 long rawAcceptBp = (long)rawBaseAcceptPercent * 100L + appliedBonus;
                 acceptBp = ClampLong(rawAcceptBp, 0, BasisPointsFull);
             }

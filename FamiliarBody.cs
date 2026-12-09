@@ -12,19 +12,23 @@ namespace Lewd_Meme_Seedbed_Expansion
     {
         public readonly bool IsCaptured;
         public readonly int Affection;
-        public readonly int BonusBp;
+        public readonly int Trust;
+        public readonly int BudgetBonusBp;
+        public readonly int SuccessBonusBp;
 
-        public FamiliarBodyState(bool isCaptured, int affection, int bonusBp)
+        public FamiliarBodyState(bool isCaptured, int affection, int trust, int budgetBonusBp, int successBonusBp)
         {
             IsCaptured = isCaptured;
             Affection = affection;
-            BonusBp = bonusBp;
+            Trust = trust;
+            BudgetBonusBp = budgetBonusBp;
+            SuccessBonusBp = successBonusBp;
         }
     }
 
     // 「熟络肉体」Buff 运行时：
-    //   1) 判定当前来访顾客是否已被捕获为玩家持有苗床，并读取对应苗床最高好感度（兼容箱内/触手内/榨乳机与特殊 NPC，排除改造体/电子苗床/女儿/随机拾荒苗床）。
-    //   2) 以万分比精度挂钩 BargainUIManager 的「增加售价」(Markup) 与「要求进价折扣」(BuyingDiscount) 实际判定与悬浮提示，确保实际概率与界面展示完全一致。
+    //   1) 判定当前来访顾客是否已被捕获为玩家持有苗床，并分别读取对应苗床最高好感度与最高信任度（兼容箱内/触手内/榨乳机与特殊 NPC，排除改造体/电子苗床/女儿/随机拾荒苗床）。
+    //   2) 好感度 → 顾客议价预算 clientBudget × (1 + 加成)；信任度 → 「增加售价」/「要求进价折扣」成功率加成。判定与 UI 均以万分比保持一致。
     //   3) 在议价面板顶部、谈判平板客户信息区与来访顾客卡片悬浮提示中展示原生风格的「熟络肉体」Buff 状态。
     internal static class FamiliarBody
     {
@@ -41,6 +45,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         static FamiliarBodyState cachedState;
         static float cachedTime = -10f;
         const float PollCacheSeconds = 0.25f;
+        static readonly HashSet<StoreClient> budgetBoostedClients = new HashSet<StoreClient>();
 
         public static void InvalidateCache()
         {
@@ -54,6 +59,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             pendingRollActive = false;
             pendingRollValue = 0;
+            budgetBoostedClients.Clear();
             InvalidateCache();
         }
 
@@ -93,6 +99,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 string visitorKey = ResolveVisitorKey(client, guestCard, visitorIsJackson, visitorIsMentor, visitorIsSpecial, visitorName);
                 List<GameItem> candidates = CollectOwnedCandidateItems();
                 List<int> matchedAffections = null;
+                List<int> matchedTrusts = null;
 
                 for (int i = 0; i < candidates.Count; i++)
                 {
@@ -150,7 +157,13 @@ namespace Lewd_Meme_Seedbed_Expansion
                             matchedAffections = new List<int>();
                         }
 
+                        if (matchedTrusts == null)
+                        {
+                            matchedTrusts = new List<int>();
+                        }
+
                         matchedAffections.Add(ItemFactory.GetInt(item, "MAIDEN_AFFECTION"));
+                        matchedTrusts.Add(ItemFactory.GetInt(item, "MAIDEN_TRUST"));
                     }
                     catch
                     {
@@ -166,11 +179,14 @@ namespace Lewd_Meme_Seedbed_Expansion
                     return false;
                 }
 
-                int bonusBp = FamiliarBodyRules.BonusBasisPoints(true, bestAffection);
-                state = new FamiliarBodyState(true, bestAffection, bonusBp);
+                int bestTrust = FamiliarBodyRules.SelectBestTrust(matchedTrusts, out bool _);
+                int budgetBonusBp = FamiliarBodyRules.BudgetBonusBasisPoints(true, bestAffection);
+                int successBonusBp = FamiliarBodyRules.SuccessBonusBasisPoints(true, bestTrust);
+                state = new FamiliarBodyState(true, bestAffection, bestTrust, budgetBonusBp, successBonusBp);
                 cachedClient = client;
                 cachedState = state;
                 cachedTime = now;
+                TryApplyBudgetBonus(client, state);
                 return true;
             }
             catch (Exception ex)
@@ -187,24 +203,70 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return "0";
             }
 
-            return "1:" + state.Affection + ":" + state.BonusBp;
+            return "1:" + state.Affection + ":" + state.Trust + ":" + state.BudgetBonusBp + ":" + state.SuccessBonusBp;
         }
 
         public static string FormatBuffTooltip(FamiliarBodyState state)
         {
             return Loc.Text(
                 "familiar_body_tooltip",
-                "熟络肉体\n当前苗床好感度：{0}\n议价成功率加成：{1}（上限 50%）\n仅对已被捕获的来访顾客生效，提升「要求进价折扣」与「增加售价」的成功率（每 1 点好感度 +0.25%）。",
+                "熟络肉体\n当前苗床好感度：{0}\n议价预算加成：{1}（上限 100%）\n当前苗床信任度：{2}\n议价成功率加成：{3}（上限 60%）\n仅对已被捕获的来访顾客生效：好感提升顾客预算（预算×(1+加成)），信任提升「要求进价折扣」与「增加售价」的成功率（各每 1 点 +0.5%）。",
                 state.Affection,
-                FamiliarBodyRules.FormatSignedPercent(state.BonusBp));
+                FamiliarBodyRules.FormatSignedPercent(state.BudgetBonusBp),
+                state.Trust,
+                FamiliarBodyRules.FormatSignedPercent(state.SuccessBonusBp));
         }
 
         public static string FormatTagText(FamiliarBodyState state)
         {
             return Loc.Text(
                 "familiar_body_tag",
-                "熟络肉体 {0}",
-                FamiliarBodyRules.FormatSignedPercent(state.BonusBp));
+                "熟络肉体 预算{0} 成功率{1}",
+                FamiliarBodyRules.FormatSignedPercent(state.BudgetBonusBp),
+                FamiliarBodyRules.FormatSignedPercent(state.SuccessBonusBp));
+        }
+
+        public static void NotifyBudgetRecomputed(StoreClient client)
+        {
+            if (client == null)
+            {
+                return;
+            }
+
+            budgetBoostedClients.Remove(client);
+            if (TryGetActive(client, out FamiliarBodyState state, true))
+            {
+                TryApplyBudgetBonus(client, state);
+            }
+        }
+
+        static void TryApplyBudgetBonus(StoreClient client, FamiliarBodyState state)
+        {
+            if (client == null || !client.useClientBudget || !state.IsCaptured || state.BudgetBonusBp <= 0)
+            {
+                return;
+            }
+
+            if (budgetBoostedClients.Contains(client))
+            {
+                return;
+            }
+
+            try
+            {
+                int current = client.GetBudget();
+                int delta = FamiliarBodyRules.BudgetBonusAmount(current, state.BudgetBonusBp);
+                if (delta > 0)
+                {
+                    client.ModBudget(delta);
+                }
+
+                budgetBoostedClients.Add(client);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 应用熟络肉体预算加成失败: " + ex.Message);
+            }
         }
 
         public static void WriteGuestTooltip(RichTextBuilder builder, GameItem guestItem)
@@ -225,9 +287,11 @@ namespace Lewd_Meme_Seedbed_Expansion
                 builder.AddLine(
                     Loc.Text(
                         "familiar_body_guest_line",
-                        "熟络肉体：议价成功率 {0}（苗床好感度 {1}）",
-                        FamiliarBodyRules.FormatSignedPercent(state.BonusBp),
-                        state.Affection),
+                        "熟络肉体：预算 {0}（好感 {1}）/ 成功率 {2}（信任 {3}）",
+                        FamiliarBodyRules.FormatSignedPercent(state.BudgetBonusBp),
+                        state.Affection,
+                        FamiliarBodyRules.FormatSignedPercent(state.SuccessBonusBp),
+                        state.Trust),
                     true,
                     RenderHandler.ColorPalette.LightPurple,
                     true,
@@ -268,12 +332,12 @@ namespace Lewd_Meme_Seedbed_Expansion
                     return;
                 }
 
-                if (!TryGetActive(client, out FamiliarBodyState state, true) || state.BonusBp <= 0)
+                if (!TryGetActive(client, out FamiliarBodyState state, true) || state.SuccessBonusBp <= 0)
                 {
                     return;
                 }
 
-                FamiliarBodyBargainOdds odds = ComputeOddsForClient(manager, client, percent, state.BonusBp, out int rawLeaveFloor);
+                FamiliarBodyBargainOdds odds = ComputeOddsForClient(manager, client, percent, state.SuccessBonusBp, out int rawLeaveFloor);
                 int rollBp = UnityEngine.Random.Range(0, FamiliarBodyRules.BasisPointsFull);
                 FamiliarBodyBargainOutcome outcome = odds.EvaluateRoll(rollBp);
                 pendingRollValue = FamiliarBodyRules.SyntheticVanillaRoll(outcome, rawLeaveFloor, client.staysAfterFailedBargain);
@@ -322,7 +386,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                     return false;
                 }
 
-                FamiliarBodyBargainOdds odds = ComputeOddsForClient(manager, client, percent, state.BonusBp, out int _);
+                FamiliarBodyBargainOdds odds = ComputeOddsForClient(manager, client, percent, state.SuccessBonusBp, out int _);
                 string text = LocHelper.GetLocalizedMechanic("mech_bargain_accepts", FormatTooltipArg(odds.AcceptBp))
                     + "\n" + LocHelper.GetLocalizedMechanic("mech_bargain_refuses", FormatTooltipArg(odds.RefuseBp))
                     + "\n" + LocHelper.GetLocalizedMechanic("mech_bargain_walks_out", FormatTooltipArg(odds.WalkOutBp));
@@ -339,9 +403,9 @@ namespace Lewd_Meme_Seedbed_Expansion
                 {
                     text += (hasBonusSection ? "\n" : "\n\n") + Loc.Text(
                         "familiar_body_bargain_bonus",
-                        "{0} 接受概率来自熟络肉体（苗床好感度 {1}）",
+                        "{0} 接受概率来自熟络肉体（苗床信任度 {1}）",
                         FamiliarBodyRules.FormatSignedPercent(odds.AppliedBonusBp),
-                        state.Affection);
+                        state.Trust);
                 }
 
                 tooltip = text;
@@ -365,12 +429,12 @@ namespace Lewd_Meme_Seedbed_Expansion
             try
             {
                 StoreClient client = GetTrackedClient(manager);
-                if (client == null || client.isAug || !TryGetActive(client, out FamiliarBodyState state, true) || state.BonusBp <= 0)
+                if (client == null || client.isAug || !TryGetActive(client, out FamiliarBodyState state, true) || state.SuccessBonusBp <= 0)
                 {
                     return false;
                 }
 
-                odds = ComputeOddsForClient(manager, client, percent, state.BonusBp, out int _);
+                odds = ComputeOddsForClient(manager, client, percent, state.SuccessBonusBp, out int _);
                 return true;
             }
             catch
@@ -557,20 +621,24 @@ namespace Lewd_Meme_Seedbed_Expansion
             title.text = FormatTagText(capturedState);
             TabletUI.AutoSize(title, 11f);
 
-            TextMeshProUGUI affectionText = TabletUI.NewText(
+            TextMeshProUGUI statsText = TabletUI.NewText(
                 frame,
                 root,
-                "Affection",
+                "Stats",
                 188f,
                 2f,
                 74f,
                 BargainBannerHeight - 4f,
                 FontLoader.FontRole.Noto_Sans,
-                14f,
+                12f,
                 TabletStyle.TAG_VARIETY_TEXT,
                 TextAlignmentOptions.MidlineRight);
-            affectionText.text = Loc.Text("familiar_body_banner_affection", "好感 {0}", capturedState.Affection);
-            TabletUI.AutoSize(affectionText, 10f);
+            statsText.text = Loc.Text(
+                "familiar_body_banner_stats",
+                "好感 {0}\n信任 {1}",
+                capturedState.Affection,
+                capturedState.Trust);
+            TabletUI.AutoSize(statsText, 9f);
 
             TabletUI.InfoIcon(root, 268f, (BargainBannerHeight - 14f) * 0.5f, frame.infoLight, tooltipProvider);
         }
@@ -579,7 +647,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             BargainUIManager manager,
             StoreClient client,
             int percent,
-            int bonusBp,
+            int successBonusBp,
             out int rawLeaveFloor)
         {
             int absPercent = Mathf.Abs(percent);
@@ -592,7 +660,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             return FamiliarBodyRules.ComputeOdds(
                 rawAccept,
                 rawLeaveFloor,
-                bonusBp,
+                successBonusBp,
                 client.alwaysRejectBadBargain,
                 client.staysAfterFailedBargain,
                 client.isAug);
@@ -906,6 +974,34 @@ namespace Lewd_Meme_Seedbed_Expansion
         static void Postfix(NegociationUIManager __instance, StoreClient storeClient)
         {
             FamiliarBody.AttachNegotiationSellingRow(__instance, storeClient);
+        }
+    }
+
+    // SetBudget → ApplyBudgetModifier 之后，按熟络肉体好感预算加成一次性乘在最终 clientBudget 上。
+    [HarmonyPatch(typeof(StoreClient), nameof(StoreClient.ApplyBudgetModifier))]
+    internal static class FamiliarBodyApplyBudgetModifierPatch
+    {
+        static void Postfix(StoreClient __instance)
+        {
+            FamiliarBody.NotifyBudgetRecomputed(__instance);
+        }
+    }
+
+    [HarmonyPatch(typeof(StoreClient), nameof(StoreClient.SetClientBudget), new[] { typeof(int) })]
+    internal static class FamiliarBodySetClientBudgetPatch
+    {
+        static void Postfix(StoreClient __instance)
+        {
+            FamiliarBody.NotifyBudgetRecomputed(__instance);
+        }
+    }
+
+    [HarmonyPatch(typeof(StoreClient), nameof(StoreClient.SetClientBudget), new[] { typeof(int), typeof(int) })]
+    internal static class FamiliarBodySetClientBudgetRangePatch
+    {
+        static void Postfix(StoreClient __instance)
+        {
+            FamiliarBody.NotifyBudgetRecomputed(__instance);
         }
     }
 }

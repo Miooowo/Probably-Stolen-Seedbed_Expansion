@@ -52,8 +52,8 @@ erosion_blocked_choice,A dialogue choice is in progress; finish it before corrup
 erosion_fail_stayed,Erosion failed, but the visitor did not leave.
 familiar_body_name,Familiar Body
 familiar_body_row_label,Status
-familiar_body_tag,Familiar Body {0}
-familiar_body_banner_affection,Affection {0}
-familiar_body_tooltip,Familiar Body\nSeedbed Affection: {0}\nBargain Chance Bonus: {1} (max 50%)\nApplies only to captured visiting customers for Demand Discount and Add Markup (+0.25% per 1 affection).
-familiar_body_bargain_bonus,{0} accept chance from Familiar Body (Seedbed Affection {1})
-familiar_body_guest_line,Familiar Body: Bargain chance {0} (Seedbed Affection {1})
+familiar_body_tag,Familiar Body Budget{0} Chance{1}
+familiar_body_banner_stats,Aff {0}\nTrust {1}
+familiar_body_tooltip,Familiar Body\nSeedbed Affection: {0}\nBargain Budget Bonus: {1} (max 100%)\nSeedbed Trust: {2}\nBargain Chance Bonus: {3} (max 60%)\nApplies only to captured visiting customers: affection multiplies client budget by (1+bonus); trust raises Demand Discount and Add Markup success (+0.5% each per 1 point).
+familiar_body_bargain_bonus,{0} accept chance from Familiar Body (Seedbed Trust {1})
+familiar_body_guest_line,Familiar Body: Budget {0} (Aff {1}) / Chance {2} (Trust {3})
