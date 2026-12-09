@@ -41,6 +41,9 @@ namespace Lewd_Meme_Seedbed_Expansion
         static GameItem refillBottle;
         static int erodeFrame = -1;
         static GameItem erodePerfume;
+        static int ageTooltipFrame = -1;
+        static GameItem ageTooltipItem;
+        static RichTextBuilder ageTooltipBuilder;
 
         static bool hooked;
 
@@ -50,6 +53,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             {
                 ModHook.OnModItemDirectoryInit += Register;
                 ModHook.OnGoingSleepLate += AgeNight;
+                ModHook.OnCreateTooltipLate += WriteAgeTooltip;
                 TentacleApi.UnregisterCorruptible(CorruptRuleOwner);
                 TentacleApi.RegisterCorruptible(CorruptRuleOwner, CanCorruptVanillaPerfume, ConvertFromVanilla);
                 hooked = true;
@@ -69,7 +73,67 @@ namespace Lewd_Meme_Seedbed_Expansion
             TentacleApi.UnregisterCorruptible(CorruptRuleOwner);
             ModHook.OnModItemDirectoryInit -= Register;
             ModHook.OnGoingSleepLate -= AgeNight;
+            ModHook.OnCreateTooltipLate -= WriteAgeTooltip;
             hooked = false;
+        }
+
+        // 与原版酒的 AgableHelper.AddAgeTooltipLine 同路径：挂在物品提示框晚期回调，
+        // 紧邻「高级违禁品加价 / 黑市溢价」等附加信息行，样式用 LightCyan。
+        // 陈化天数写在物品自身 AGE_INT（及遗留 ORIGIN_PHEROMONE_AGE）标签上，
+        // 只要拿到 GameItem 实例就能读——背包外、催陈器、柜台、仓库均适用；读不到则跳过本行。
+        static void WriteAgeTooltip(RichTextBuilder builder, GameItem item)
+        {
+            if (builder == null || item == null || !PheromoneAgeRules.ShouldShow(item.identifier))
+            {
+                return;
+            }
+
+            if (ageTooltipItem == item && ageTooltipBuilder == builder && ageTooltipFrame == Time.frameCount)
+            {
+                return;
+            }
+
+            ageTooltipItem = item;
+            ageTooltipBuilder = builder;
+            ageTooltipFrame = Time.frameCount;
+
+            try
+            {
+                int age = ReadAge(item);
+                builder.AddLine(
+                    Loc.Text("pheromone_age", "陈化值 {0}/{1}", age, PheromoneAgeRules.TouchDays),
+                    true,
+                    RenderHandler.ColorPalette.LightCyan,
+                    false,
+                    false,
+                    false,
+                    false,
+                    (RenderHandler.ColorPalette)(-1),
+                    (RenderHandler.ColorPalette)(-1),
+                    (RenderHandler.ColorPalette)(-1));
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 显示费洛蒙陈化值失败: " + ex.Message);
+            }
+        }
+
+        static int ReadAge(GameItem item)
+        {
+            int agable = 0;
+            try
+            {
+                if (AgableHelper.HasAged(item))
+                {
+                    agable = AgableHelper.GetAge(item);
+                }
+            }
+            catch (Exception)
+            {
+                agable = 0;
+            }
+
+            return PheromoneAgeRules.ResolveAge(agable, Tag(item, AgeTag));
         }
 
         static void Register(ModItemDirectory dir)
@@ -1076,7 +1140,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         const string TouchTag = "ORIGIN_PHEROMONE_TOUCH";
         const string TradeBuyId = "originPheromoneBuying";
         const string TradeSellId = "originPheromoneSelling";
-        const int TouchDays = 10;
+        static int TouchDays => PheromoneAgeRules.TouchDays;
         public const string OriginName = "“本源”费洛蒙信息素";
         const string OriginFlavor = "瓶口一开，连自己的名字都会跟着软下来。";
         public const string TouchName = "「触及」常识改变信息素";

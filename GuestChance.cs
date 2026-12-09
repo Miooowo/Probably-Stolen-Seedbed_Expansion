@@ -183,6 +183,37 @@ namespace Lewd_Meme_Seedbed_Expansion
         }
     }
 
+    // “本源”费洛蒙信息素陈化显示规则（无 Unity / Harmony 依赖，供单元测试覆盖）：
+    //   - 每晚自然 +1 天，催陈器可额外催陈；达到 TouchDays（10）天变成「触及」。
+    //   - 提示框显示「陈化值 current/max」，current 取 AgableHelper.AGE_INT 与遗留 ORIGIN_PHEROMONE_AGE 的较大值。
+    public static class PheromoneAgeRules
+    {
+        public const string OriginId = "pheromone_pheromone";
+        public const string TouchId = "mind_altering_pheromone";
+        public const int TouchDays = 10;
+
+        public static bool ShouldShow(string itemId)
+        {
+            return itemId == OriginId;
+        }
+
+        public static int ResolveAge(int agableAge, int legacyAge)
+        {
+            int age = agableAge > legacyAge ? agableAge : legacyAge;
+            return age < 0 ? 0 : age;
+        }
+
+        public static bool ReadyToConvert(int age)
+        {
+            return age >= TouchDays;
+        }
+
+        public static string FormatFallback(int age, int maxDays = TouchDays)
+        {
+            return string.Format("陈化值 {0}/{1}", age < 0 ? 0 : age, maxDays);
+        }
+    }
+
     public static class FailureCost
     {
         public const double RepFactor = 0.67;

@@ -81,6 +81,26 @@ static class Program
         Check(TentacleLustRules.ChargeAfterTouchRefill(150, 100) == 100, "150 淫力给「触及」信息素充能扣 50 剩 100");
         Check(TentacleLustRules.ChargeAfterTouchRefill(49, 100) == 49, "不足 50 淫力时「触及」信息素充能不扣淫力");
 
+        // “本源”费洛蒙信息素陈化值显示（阈值 10 天，取 Agable / 遗留标签较大值）
+        Check(PheromoneAgeRules.TouchDays == 10, "本源费洛蒙转化阈值为 10 天");
+        Check(PheromoneAgeRules.ShouldShow("pheromone_pheromone"), "本源费洛蒙信息素显示陈化值");
+        Check(!PheromoneAgeRules.ShouldShow("mind_altering_pheromone"), "触及信息素不再显示陈化值");
+        Check(!PheromoneAgeRules.ShouldShow("pheromone_perfume"), "原版费洛蒙香水不显示本源陈化值");
+        Check(!PheromoneAgeRules.ShouldShow(null), "null 物品 ID 不显示陈化值");
+        Check(PheromoneAgeRules.ResolveAge(0, 0) == 0, "未陈化时陈化值为 0");
+        Check(PheromoneAgeRules.ResolveAge(3, 0) == 3, "仅有 Agable 年龄时取 3");
+        Check(PheromoneAgeRules.ResolveAge(0, 4) == 4, "仅有遗留陈化标签时取 4");
+        Check(PheromoneAgeRules.ResolveAge(2, 5) == 5, "Agable 与遗留标签取较大值");
+        Check(PheromoneAgeRules.ResolveAge(7, 3) == 7, "Agable 更大时取 Agable");
+        Check(PheromoneAgeRules.ResolveAge(-1, -4) == 0, "负陈化天数钳制为 0");
+        Check(!PheromoneAgeRules.ReadyToConvert(9), "9 天尚未达到转化阈值");
+        Check(PheromoneAgeRules.ReadyToConvert(10), "10 天达到转化阈值");
+        Check(PheromoneAgeRules.ReadyToConvert(11), "超过 10 天仍视为可转化");
+        Check(PheromoneAgeRules.FormatFallback(0) == "陈化值 0/10", "0 天显示 陈化值 0/10");
+        Check(PheromoneAgeRules.FormatFallback(6) == "陈化值 6/10", "6 天显示 陈化值 6/10");
+        Check(PheromoneAgeRules.FormatFallback(10) == "陈化值 10/10", "10 天显示 陈化值 10/10");
+        Check(PheromoneAgeRules.FormatFallback(-2) == "陈化值 0/10", "负天数格式化为 陈化值 0/10");
+
         // 原版费洛蒙香水侵蚀规则（100 淫力、不限原版残余耐久、产出满耐久 3 次、保留 200 上限余量）
         Check(PerfumeCorruptRules.IsVanillaPerfumeId("pheromone_perfume"), "识别原版费洛蒙香水 ID");
         Check(!PerfumeCorruptRules.IsVanillaPerfumeId("pheromone_pheromone"), "不把本源费洛蒙信息素当作原版香水");
