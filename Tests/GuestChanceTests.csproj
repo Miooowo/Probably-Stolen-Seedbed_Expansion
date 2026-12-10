@@ -11,5 +11,6 @@
     <Compile Include="..\ElectronicBadgeRules.cs" />
     <Compile Include="..\FamiliarBodyRules.cs" />
     <Compile Include="..\SeedbedRepOverflowRules.cs" />
+    <Compile Include="..\ListedSeedbedRules.cs" />
   </ItemGroup>
 </Project>

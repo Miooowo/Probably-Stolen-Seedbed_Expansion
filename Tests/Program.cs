@@ -539,6 +539,44 @@ static class Program
             FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, true, true, "导师", "special:lewd_meme_SpecialNPC.mentor", true, true, false, false, false, false, false, true, true, "格蕾絲·莫爾", "special:lewd_meme_SpecialNPC.mentor"),
             "导师按专属标记/身份键匹配导师苗床（即使展示名不同）");
 
+        // 在售苗床免费领取：特殊 NPC 访客键解析与柜台匹配
+        Check(ListedSeedbedRules.ResolveVisitorKey("lewd_meme_SpecialNPC.mentor", true, false) == ListedSeedbedRules.KeyMentor, "导师访客解析为 mentor");
+        Check(ListedSeedbedRules.ResolveVisitorKey("lewd_meme_SpecialNPC.iris", false, false) == ListedSeedbedRules.KeyMentor, "旧导师编号 iris 仍解析为 mentor");
+        Check(ListedSeedbedRules.ResolveVisitorKey("lewd_meme_SpecialNPC.jackson", false, true) == ListedSeedbedRules.KeyJackson, "特殊 NPC 杰克逊解析为 jackson");
+        Check(ListedSeedbedRules.ResolveVisitorKey("inventor", false, true) == null, "原版杰克逊商店不按 jackson 键领取在售苗床");
+        Check(ListedSeedbedRules.ResolveVisitorKey("lewd_meme_SpecialNPC.joe", false, false) == ListedSeedbedRules.KeyJoe, "乔解析为 joe");
+        Check(ListedSeedbedRules.ResolveVisitorKey("lewd_meme_SpecialNPC.landlord", false, false) == ListedSeedbedRules.KeyLandlord, "房东解析为 landlord");
+        Check(ListedSeedbedRules.ResolveVisitorKey("lewd_meme_SpecialNPC.georgio", false, false) == ListedSeedbedRules.KeyGeorgio, "乔治奥解析为 georgio");
+        Check(ListedSeedbedRules.ResolveVisitorKey("lewd_meme_SpecialNPC.arthur", false, false) == ListedSeedbedRules.KeyArthur, "亚瑟解析为 arthur");
+        Check(ListedSeedbedRules.ResolveVisitorKey("random_guest", false, false) == null, "普通顾客无在售领取访客键");
+        Check(ListedSeedbedRules.CaptureIdentityKey(ListedSeedbedRules.KeyMentor) == FamiliarBodyMatchRules.MentorIdentityKey, "导师捕获身份键");
+        Check(ListedSeedbedRules.CaptureIdentityKey(ListedSeedbedRules.KeyJackson) == "special:inventor", "杰克逊捕获身份键与熟络肉体一致");
+        Check(ListedSeedbedRules.CaptureIdentityKey(ListedSeedbedRules.KeyJoe) == "special:lewd_meme_SpecialNPC.joe", "乔捕获身份键");
+        Check(
+            ListedSeedbedRules.IsMatchingListing(ListedSeedbedRules.KeyMentor, true, false, true, false, false, false, false, false, "mentor", "导师", "导师"),
+            "导师标记苗床可匹配在售领取");
+        Check(
+            ListedSeedbedRules.IsMatchingListing(ListedSeedbedRules.KeyMentor, true, false, false, false, false, false, false, false, "mentor", "导师", "导师"),
+            "导师立绘+名称兜底也可匹配在售领取");
+        Check(
+            !ListedSeedbedRules.IsMatchingListing(ListedSeedbedRules.KeyMentor, true, true, true, false, false, false, false, false, "mentor", "导师", "导师"),
+            "已持有导师苗床不可再作为在售领取");
+        Check(
+            ListedSeedbedRules.IsMatchingListing(ListedSeedbedRules.KeyJackson, true, false, false, false, false, true, false, false, "inventor", "杰克逊博士", "导师"),
+            "杰克逊特殊标记苗床可匹配在售领取");
+        Check(
+            !ListedSeedbedRules.IsMatchingListing(ListedSeedbedRules.KeyJackson, true, false, true, false, false, false, false, false, "mentor", "导师", "导师"),
+            "杰克逊访客不会误领导师在售苗床");
+        Check(
+            !ListedSeedbedRules.IsMatchingListing(ListedSeedbedRules.KeyJoe, true, false, false, false, false, true, false, false, "inventor", "杰克逊博士", "导师"),
+            "乔访客不会误领杰克逊在售苗床");
+        Check(
+            !ListedSeedbedRules.IsMatchingListing(null, true, false, true, false, false, false, false, false, "mentor", "导师", "导师"),
+            "无访客键时不匹配任何在售苗床");
+        Check(
+            !ListedSeedbedRules.IsMatchingListing(ListedSeedbedRules.KeyMentor, false, false, true, false, false, false, false, false, "mentor", "导师", "导师"),
+            "非 maiden_lower 不匹配在售领取");
+
         // 苗床声望溢出转信用点：未满不转化 / 溢出转化 / 升级边界 / 上限 3.0 / 其他顾客不受影响
         Check(Math.Abs(SeedbedRepOverflowRules.OverflowOf(150.0, 1.0)) < 0.0000001, "声望未满时溢出为 0");
         Check(Math.Abs(SeedbedRepOverflowRules.OverflowOf(199.5, 0.4)) < 0.0000001, "未越过 200 上限时溢出为 0");

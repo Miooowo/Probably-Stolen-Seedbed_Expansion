@@ -17,6 +17,7 @@ seedbed_bay,Seedbed bay
 erosion_fail_augment,Erosion failed. The augment was destroyed.
 erosion_fail_fled,Erosion failed. The customer fled in fear.
 erosion_success_mentor,Erosion succeeded. You received the seedbed the mentor was selling.
+erosion_success_listed,Erosion succeeded. You received the seedbed they were selling for free.
 erosion_caught,{0} was caught by the tentacle, but could not be dragged away.
 erosion_success_electronic,Erosion succeeded. They became an electronic seedbed.
 erosion_success_maiden,Erosion succeeded. The customer became your seedbed.

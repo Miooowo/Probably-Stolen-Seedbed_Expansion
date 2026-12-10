@@ -17,6 +17,7 @@ seedbed_bay,苗床区
 erosion_fail_augment,侵蚀失败，改造体被击杀。
 erosion_fail_fled,侵蚀失败，顾客被你吓跑了。
 erosion_success_mentor,侵蚀成功，拿到了导师正在出售的苗床。
+erosion_success_listed,侵蚀成功，免费拿到了对方正在出售的苗床。
 erosion_caught,{0}被触手缠住了，但没能拖走。
 erosion_success_electronic,侵蚀成功，沦为电子苗床。
 erosion_success_maiden,侵蚀成功，顾客沦为了你的苗床。

@@ -6,10 +6,10 @@ using UnityEngine;
 namespace Lewd_Meme_Seedbed_Expansion
 {
     // 淫色深空特殊 NPC：用精液或卖掉精液后，导师会来店，柜台上卖一张导师苗床。
-    // 这里让侵蚀性触手直接得到同一张苗床。成功率仍走原来的淫力公式。
+    // 在售领取统一走 ListedSeedbed；此处保留识别、转发与「无在售时生成导师苗床」的 Apply。
     static class MentorSeedbed
     {
-        public const string Marker = "LEWD_MEME_SPECIALNPC_MENTOR";
+        public const string Marker = ListedSeedbedRules.MarkerMentor;
         const string ModId = "lewd_meme_SpecialNPC";
         const string MaidenName = "格蕾絲·莫爾";
 
@@ -68,94 +68,15 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
         }
 
+        // 在售领取已统一到 ListedSeedbed；保留转发以免旧调用点失效。
         public static GameItem Listed(GameItem except)
         {
-            if (!Visiting())
-            {
-                return null;
-            }
-
-            try
-            {
-                EmporiumEntry shop = EmporiumEntry.Instance;
-                if (shop == null)
-                {
-                    return null;
-                }
-
-                GameItem front = FindListing(shop.frontInvinvElement, except);
-                if (front != null)
-                {
-                    return front;
-                }
-
-                return FindListing(shop.backInvinvElement, except);
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning("[苗床顾客侵蚀] 查找导师出售的苗床失败: " + ex.Message);
-                return null;
-            }
+            return Visiting() ? ListedSeedbed.Find(except) : null;
         }
 
         public static void PlaySaleDeparture()
         {
-            try
-            {
-                StoreClient client = Client();
-                if (client == null || PlayerStore.Instance == null || PlayerStore.Instance.currentClientInstance == null)
-                {
-                    return;
-                }
-
-                if (DialogUIManager.Instance != null)
-                {
-                    DialogUIManager.Instance.InterruptDialog();
-                }
-
-                client.OnDealAccepted();
-                Debug.Log("[苗床顾客侵蚀] 导师按卖出苗床后的台词离开");
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning("[苗床顾客侵蚀] 导师卖出后离店失败: " + ex.Message);
-            }
-        }
-
-        static GameItem FindListing(GameInventory inventory, GameItem except)
-        {
-            if (inventory == null || inventory.childItems == null)
-            {
-                return null;
-            }
-
-            foreach (GameItem item in inventory.childItems)
-            {
-                if (item == null || ReferenceEquals(item, except) || GeneralHelper.IsItemOwned(item) || !IsSeedbed(item))
-                {
-                    continue;
-                }
-
-                return item;
-            }
-
-            return null;
-        }
-
-        static bool IsSeedbed(GameItem item)
-        {
-            if (item == null || item.identifier != "maiden_lower")
-            {
-                return false;
-            }
-
-            if (item.IsTag(Marker))
-            {
-                return true;
-            }
-
-            string source = item.GetTagReadonly("MAIDEN_SPRITE_SRC") == null ? null : item.GetTagReadonly("MAIDEN_SPRITE_SRC").GetString();
-            return source == "mentor" && item.name == Text("item_maiden_mentor", "导师");
+            ListedSeedbed.PlaySaleDeparture();
         }
 
         public static void Apply(GameItem item)

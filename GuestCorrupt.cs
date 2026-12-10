@@ -499,7 +499,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             {
                 if (spent)
                 {
-                    MentorSeedbed.PlaySaleDeparture();
+                    ListedSeedbed.PlaySaleDeparture();
                 }
 
                 return;
@@ -745,20 +745,29 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return null;
             }
 
-            if (!augmented && MentorSeedbed.Visiting())
+            if (!augmented && ListedSeedbed.VisitingSeller())
             {
-                GameItem listed = MentorSeedbed.Listed(guest);
+                GameItem listed = ListedSeedbed.Find(guest);
                 if (listed != null)
                 {
                     pendingListed = true;
                     pendingSuccess = true;
                     pendingFaction = faction;
                     pendingMaiden = listed;
-                    pendingText = Loc.Text("erosion_success_mentor", "侵蚀成功，拿到了导师正在出售的苗床。");
-                    StoreClient mentor = MentorSeedbed.Client();
-                    if (mentor != null)
+                    string visitorKey = ListedSeedbed.CurrentVisitorKey();
+                    pendingText = visitorKey == ListedSeedbedRules.KeyMentor
+                        ? Loc.Text("erosion_success_mentor", "侵蚀成功，拿到了导师正在出售的苗床。")
+                        : Loc.Text("erosion_success_listed", "侵蚀成功，免费拿到了对方正在出售的苗床。");
+                    StoreClient seller = ListedSeedbed.Client();
+                    string captureKey = ListedSeedbed.CaptureKey();
+                    if (seller != null && !string.IsNullOrEmpty(captureKey))
                     {
-                        BroodSync.MarkCaptured(mentor.displayName, "special:lewd_meme_SpecialNPC.mentor");
+                        BroodSync.MarkCaptured(seller.displayName, captureKey);
+                    }
+
+                    if (visitorKey == ListedSeedbedRules.KeyJackson)
+                    {
+                        listed.EnableTag(JacksonTrade.Marker);
                     }
 
                     WriteCaptureLog(listed, true);
