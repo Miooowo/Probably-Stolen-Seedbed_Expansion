@@ -23,6 +23,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         public void OnDisable()
         {
             FamiliarBody.Reset();
+            SeedbedRepOverflow.Reset();
             ElectronicMaidenBadge.Disable();
             ElectronicMaiden.DetachAllOutputs();
             OriginPheromone.Stop();

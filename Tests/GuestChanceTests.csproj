@@ -10,5 +10,6 @@
     <Compile Include="..\ElectronicBadgeRasterizer.cs" />
     <Compile Include="..\ElectronicBadgeRules.cs" />
     <Compile Include="..\FamiliarBodyRules.cs" />
+    <Compile Include="..\SeedbedRepOverflowRules.cs" />
   </ItemGroup>
 </Project>

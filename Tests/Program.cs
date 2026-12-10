@@ -539,6 +539,61 @@ static class Program
             FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, true, true, "导师", "special:lewd_meme_SpecialNPC.mentor", true, true, false, false, false, false, false, true, true, "格蕾絲·莫爾", "special:lewd_meme_SpecialNPC.mentor"),
             "导师按专属标记/身份键匹配导师苗床（即使展示名不同）");
 
+        // 苗床声望溢出转信用点：未满不转化 / 溢出转化 / 升级边界 / 上限 3.0 / 其他顾客不受影响
+        Check(Math.Abs(SeedbedRepOverflowRules.OverflowOf(150.0, 1.0)) < 0.0000001, "声望未满时溢出为 0");
+        Check(Math.Abs(SeedbedRepOverflowRules.OverflowOf(199.5, 0.4)) < 0.0000001, "未越过 200 上限时溢出为 0");
+        Check(Math.Abs(SeedbedRepOverflowRules.OverflowOf(200.0, 1.0) - 1.0) < 0.0000001, "已满时整笔意图增益均为溢出");
+        Check(Math.Abs(SeedbedRepOverflowRules.OverflowOf(199.0, 2.5) - 1.5) < 0.0000001, "部分越过上限时只计溢出段");
+        Check(Math.Abs(SeedbedRepOverflowRules.OverflowOf(200.0, 0.0)) < 0.0000001, "零增益不产生溢出");
+        Check(Math.Abs(SeedbedRepOverflowRules.OverflowOf(200.0, -1.0)) < 0.0000001, "负向声望变化不产生溢出");
+
+        Check(Math.Abs(SeedbedRepOverflowRules.ConversionRate(false, 0) ) < 0.0000001, "未捕获顾客转化率为 0");
+        Check(Math.Abs(SeedbedRepOverflowRules.ConversionRate(false, SeedbedRepOverflowRules.XpMilliPerLevel * 11)) < 0.0000001, "未捕获即使高等级转化率仍为 0");
+        Check(Math.Abs(SeedbedRepOverflowRules.ConversionRate(true, 0) - 0.25) < 0.0000001, "已捕获 0 级基础转化率 0.25");
+        Check(Math.Abs(SeedbedRepOverflowRules.CreditsFromOverflow(false, 0, 4.0)) < 0.0000001, "未捕获顾客即使有溢出也不转化信用点");
+        Check(Math.Abs(SeedbedRepOverflowRules.CreditsFromOverflow(true, 0, 4.0) - 1.0) < 0.0000001, "已捕获 0 级：4 点溢出 × 0.25 = 1 信用点");
+        Check(Math.Abs(SeedbedRepOverflowRules.CreditsFromOverflow(true, 0, 0.0)) < 0.0000001, "无溢出时信用点为 0");
+
+        int xp99 = SeedbedRepOverflowRules.AddXpMilli(0, 99.0);
+        Check(SeedbedRepOverflowRules.LevelOfXpMilli(xp99) == 0, "累计 99 声望仍为 0 级");
+        Check(Math.Abs(SeedbedRepOverflowRules.ConversionRate(true, xp99) - 0.25) < 0.0000001, "累计 99 声望转化率仍为 0.25");
+        int xp100 = SeedbedRepOverflowRules.AddXpMilli(0, 100.0);
+        Check(SeedbedRepOverflowRules.LevelOfXpMilli(xp100) == 1, "累计 100 声望升至 1 级");
+        Check(Math.Abs(SeedbedRepOverflowRules.ConversionRate(true, xp100) - 0.5) < 0.0000001, "1 级转化率 0.5");
+        int xp101 = SeedbedRepOverflowRules.AddXpMilli(xp100, 1.0);
+        Check(SeedbedRepOverflowRules.LevelOfXpMilli(xp101) == 1, "累计 101 声望仍为 1 级");
+        int xp199 = SeedbedRepOverflowRules.AddXpMilli(0, 199.0);
+        Check(SeedbedRepOverflowRules.LevelOfXpMilli(xp199) == 1, "累计 199 声望仍为 1 级");
+        int xp200 = SeedbedRepOverflowRules.AddXpMilli(0, 200.0);
+        Check(SeedbedRepOverflowRules.LevelOfXpMilli(xp200) == 2, "累计 200 声望升至 2 级");
+        Check(Math.Abs(SeedbedRepOverflowRules.ConversionRate(true, xp200) - 0.75) < 0.0000001, "2 级转化率 0.75");
+
+        int xp1100 = SeedbedRepOverflowRules.AddXpMilli(0, 1100.0);
+        Check(SeedbedRepOverflowRules.LevelOfXpMilli(xp1100) == 11, "累计 1100 声望升至 11 级");
+        Check(Math.Abs(SeedbedRepOverflowRules.ConversionRate(true, xp1100) - 3.0) < 0.0000001, "11 级转化率达到上限 3.0");
+        int xp1200 = SeedbedRepOverflowRules.AddXpMilli(0, 1200.0);
+        Check(SeedbedRepOverflowRules.LevelOfXpMilli(xp1200) == 12, "累计 1200 声望显示 12 级");
+        Check(Math.Abs(SeedbedRepOverflowRules.ConversionRate(true, xp1200) - 3.0) < 0.0000001, "超过 11 级后转化率仍封顶 3.0");
+        Check(Math.Abs(SeedbedRepOverflowRules.CreditsFromOverflow(true, xp1100, 2.0) - 6.0) < 0.0000001, "上限转化率：2 点溢出 × 3.0 = 6 信用点");
+
+        int bestXpNone = SeedbedRepOverflowRules.SelectBestXpMilli(Array.Empty<int>(), out bool capNone);
+        Check(!capNone && bestXpNone == 0, "无匹配苗床时不视为已捕获");
+        int bestXpMulti = SeedbedRepOverflowRules.SelectBestXpMilli(new[] { 1000, 250000, 50000 }, out bool capMulti);
+        Check(capMulti && bestXpMulti == 250000 && Math.Abs(SeedbedRepOverflowRules.ConversionRate(true, bestXpMulti) - 0.75) < 0.0000001, "多份同角色苗床取最高累计经验计算转化率");
+
+        int xpAfterOverflowTrade = SeedbedRepOverflowRules.AddXpMilli(xp100, 1.5);
+        Check(xpAfterOverflowTrade > xp100, "溢出部分的意图声望仍计入苗床升级经验");
+        Check(SeedbedRepOverflowRules.AddXpMilli(1000, -2.0) == 1000, "负向声望变化不扣减累计经验");
+
+        SeedbedRepOverflowRules.SplitCredits(1.0, 0, out int pay1, out int rem1);
+        Check(pay1 == 1 && rem1 == 0, "整数信用点整额发放");
+        SeedbedRepOverflowRules.SplitCredits(0.25, 0, out int pay025, out int rem025);
+        Check(pay025 == 0 && rem025 == 250, "0.25 信用点进入余数暂存");
+        SeedbedRepOverflowRules.SplitCredits(0.25, rem025, out int pay05, out int rem05);
+        Check(pay05 == 0 && rem05 == 500, "累计 0.5 信用点仍暂存");
+        SeedbedRepOverflowRules.SplitCredits(0.5, rem05, out int pay1b, out int rem1b);
+        Check(pay1b == 1 && rem1b == 0, "余数凑满 1 信用点后发放");
+
         if (failures != 0)
         {
             Environment.ExitCode = 1;
