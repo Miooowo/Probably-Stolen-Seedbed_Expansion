@@ -12,11 +12,13 @@ namespace Lewd_Meme_Seedbed_Expansion
         public const string TouchLine = "嗯♥……感觉……脑袋变奇怪了……";
         const string BuyId = "commonSenseBuying";
         const string SellId = "commonSenseSelling";
-        const int Percent = 35;
+        const int Percent = CommonSenseServiceCostRules.DiscountPercent;
 
         static StoreClientInstance markedVisit;
         static StoreClient marked;
         static bool busy;
+        static bool serviceCostAdjusted;
+        static int serviceCostBase;
 
         static StoreClientInstance pendingSpeechVisit;
         static StoreClient pendingSpeechClient;
@@ -46,6 +48,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 bool fresh = !Active();
                 markedVisit = visit;
                 marked = client;
+                ApplyServiceCostDiscount(client);
                 Refresh();
                 VisitGrid(OnClient);
                 if (fresh)
@@ -75,11 +78,13 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return;
             }
 
+            StoreClient ending = marked;
             markedVisit = null;
             marked = null;
             busy = true;
             try
             {
+                RestoreServiceCost(ending);
                 StripCounters();
                 VisitGrid(Strip);
                 Refresh();
@@ -195,6 +200,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 {
                     markedVisit = visit;
                     marked = client;
+                    ApplyServiceCostDiscount(client);
                     Refresh();
                     VisitGrid(OnClient);
                     Debug.Log("[苗床顾客侵蚀] 常识改变：买入价 -" + Percent + "%，卖出价 +" + Percent + "%，可与香水叠加");
@@ -515,6 +521,55 @@ namespace Lewd_Meme_Seedbed_Expansion
             if (store != null)
             {
                 store.RefreshCounterItem();
+            }
+
+            RefreshNegotiation();
+        }
+
+        static void ApplyServiceCostDiscount(StoreClient client)
+        {
+            if (client == null
+                || !CommonSenseServiceCostRules.ShouldApplyOnActivate((int)client.clientIntent, serviceCostAdjusted))
+            {
+                return;
+            }
+
+            serviceCostBase = client.serviceCost;
+            client.serviceCost = CommonSenseServiceCostRules.ApplyBuyDiscount(serviceCostBase, Percent);
+            serviceCostAdjusted = true;
+        }
+
+        static void RestoreServiceCost(StoreClient client)
+        {
+            if (!CommonSenseServiceCostRules.ShouldRestoreOnEnd(serviceCostAdjusted))
+            {
+                serviceCostAdjusted = false;
+                serviceCostBase = 0;
+                return;
+            }
+
+            if (client != null
+                && CommonSenseServiceCostRules.IsInformationDealer((int)client.clientIntent))
+            {
+                client.serviceCost = serviceCostBase;
+            }
+
+            serviceCostAdjusted = false;
+            serviceCostBase = 0;
+        }
+
+        static void RefreshNegotiation()
+        {
+            try
+            {
+                NegociationUIManager ui = NegociationUIManager.Instance;
+                if (ui != null)
+                {
+                    ui.RefreshUI();
+                }
+            }
+            catch
+            {
             }
         }
 

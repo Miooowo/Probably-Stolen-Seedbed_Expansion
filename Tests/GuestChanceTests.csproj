@@ -13,5 +13,6 @@
     <Compile Include="..\SeedbedRepOverflowRules.cs" />
     <Compile Include="..\ListedSeedbedRules.cs" />
     <Compile Include="..\NonProsecutionRules.cs" />
+    <Compile Include="..\CommonSenseServiceCostRules.cs" />
   </ItemGroup>
 </Project>

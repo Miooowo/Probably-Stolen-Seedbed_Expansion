@@ -393,6 +393,41 @@ static class Program
             Math.Abs(CommonSenseSpeechRules.ComputeEndActionDeadline(10f, 99f) - 15.15f) < 0.0001f,
             "异常超大 endActionDelay 钳制到 5s 上限避免永久锁定");
 
+        // 7) 情报贩子（INFORMATION_DEALER）：可侵蚀、可发言；常识改变把 serviceCost 按买入折扣下调
+        const int IntentInformationDealer = CommonSenseServiceCostRules.IntentInformationDealer;
+        Check(IntentInformationDealer == 10, "INFORMATION_DEALER 枚举值为 10");
+        Check(CommonSenseServiceCostRules.IsInformationDealer(IntentInformationDealer), "识别情报贩子意图");
+        Check(!CommonSenseServiceCostRules.IsInformationDealer(IntentBuy), "普通买客不是情报贩子");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentInformationDealer, true, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.None,
+            "可遣散情报贩子允许侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentInformationDealer, false, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.InspectionOrEvent,
+            "不可遣散情报贩子仍按事件门控禁止侵蚀");
+        Check(!CommonSenseSpeechRules.ShouldSuppress(IntentInformationDealer, true), "常识改变允许情报贩子发言");
+        Check(CommonSenseSpeechRules.ShouldSuppress(IntentInformationDealer, false), "常识改变对不可遣散情报贩子禁言");
+        Check(CommonSenseServiceCostRules.DiscountPercent == 35, "情报费折扣与常识改变买入折扣一致为 35%");
+        Check(CommonSenseServiceCostRules.ApplyBuyDiscount(50, 35) == 32, "原版情报费 50 打折后为 32（向 0 取整）");
+        Check(CommonSenseServiceCostRules.ApplyBuyDiscount(0, 35) == 0, "0 情报费保持 0");
+        Check(CommonSenseServiceCostRules.ApplyBuyDiscount(1, 35) == 0, "1 情报费打折后向 0 取整为 0");
+        Check(CommonSenseServiceCostRules.ApplyBuyDiscount(50, 0) == 50, "0% 折扣不改价");
+        Check(CommonSenseServiceCostRules.ApplyBuyDiscount(50, 100) == 0, "100% 折扣归零");
+        Check(CommonSenseServiceCostRules.ApplyBuyDiscount(-10, 35) == 0, "负情报费钳为 0");
+        Check(
+            CommonSenseServiceCostRules.EffectiveServiceCost(50, IntentInformationDealer, true, 35) == 32,
+            "常识改变生效时情报贩子显示折扣价");
+        Check(
+            CommonSenseServiceCostRules.EffectiveServiceCost(50, IntentInformationDealer, false, 35) == 50,
+            "常识改变未生效时情报贩子保持原价");
+        Check(
+            CommonSenseServiceCostRules.EffectiveServiceCost(50, IntentBuy, true, 35) == 50,
+            "常识改变不改非情报贩子的 serviceCost");
+        Check(CommonSenseServiceCostRules.ShouldApplyOnActivate(IntentInformationDealer, false), "激活时可对情报贩子改价");
+        Check(!CommonSenseServiceCostRules.ShouldApplyOnActivate(IntentInformationDealer, true), "已改价后不再重复打折");
+        Check(!CommonSenseServiceCostRules.ShouldApplyOnActivate(IntentBuy, false), "非情报贩子激活时不改 serviceCost");
+        Check(CommonSenseServiceCostRules.ShouldRestoreOnEnd(true), "结束时应恢复已改过的情报费");
+        Check(!CommonSenseServiceCostRules.ShouldRestoreOnEnd(false), "未改价则结束时无需恢复");
+
         // 熟络肉体：好感→预算加成边界（未捕获 / 0 / 负值 / 1 / 100 / 199 / 200 / 超过 200）
         Check(FamiliarBodyRules.BudgetBonusBasisPoints(false, 0) == 0, "未捕获且 0 好感时预算加成为 0%");
         Check(FamiliarBodyRules.BudgetBonusBasisPoints(false, 100) == 0, "未捕获即使 100 好感也不获得预算加成");
