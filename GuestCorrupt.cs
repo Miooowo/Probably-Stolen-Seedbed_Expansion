@@ -99,6 +99,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             {
                 WriteGuestChance(builder, item, tentacle);
                 FamiliarBody.WriteGuestTooltip(builder, item);
+                NonProsecution.WriteGuestTooltip(builder, item);
             }
             else
             {
@@ -177,6 +178,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 // 电子苗床的喂养进度（保持 5/5 显示，不隐藏）。
                 JacksonTrade.WriteNote(builder, item);
                 SeedbedRepOverflow.WriteNote(builder, item);
+                NonProsecution.WriteNote(builder, item);
                 if (item.IsTag(ElectronicMaiden.Marker))
                 {
                     builder.AddLine(

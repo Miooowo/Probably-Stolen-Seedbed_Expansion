@@ -632,6 +632,107 @@ static class Program
         SeedbedRepOverflowRules.SplitCredits(0.5, rem05, out int pay1b, out int rem1b);
         Check(pay1b == 1 && rem1b == 0, "余数凑满 1 信用点后发放");
 
+        // 不追究率：信任换算 / 上限 100 / 几率缩减 / 100% 不投诉 / 49%/50% 边界 / 四分之一取整 / 非苗床不受影响
+        Check(NonProsecutionRules.RateBasisPoints(false, 0) == 0, "未捕获且 0 信任时不追究率为 0%");
+        Check(NonProsecutionRules.RateBasisPoints(false, 200) == 0, "未捕获即使高信任也不获得不追究率");
+        Check(NonProsecutionRules.RateBasisPoints(true, -10) == 0, "已捕获负信任不追究率钳制为 0%");
+        Check(NonProsecutionRules.RateBasisPoints(true, 0) == 0, "已捕获 0 信任不追究率为 0%");
+        Check(NonProsecutionRules.RateBasisPoints(true, 1) == 75, "已捕获 1 点信任提升 0.75% 不追究率");
+        Check(NonProsecutionRules.RateBasisPoints(true, 66) == 4950, "已捕获 66 点信任不追究率 49.5%");
+        Check(NonProsecutionRules.RateBasisPoints(true, 67) == 5025, "已捕获 67 点信任不追究率 50.25%（≥50% 四分之一阈值）");
+        Check(NonProsecutionRules.RateBasisPoints(true, 133) == 9975, "已捕获 133 点信任不追究率 99.75%");
+        Check(NonProsecutionRules.RateBasisPoints(true, 134) == 10000, "已捕获 134 点信任不追究率封顶 100%");
+        Check(NonProsecutionRules.RateBasisPoints(true, 999) == 10000, "已捕获超高信任不追究率仍封顶 100%");
+        Check(NonProsecutionRules.RateBasisPoints(true, int.MaxValue) == 10000, "已捕获 int.MaxValue 信任不溢出并封顶 100%");
+
+        Check(NonProsecutionRules.ScaledChanceBasisPoints(8000, 0) == 8000, "0% 不追究率保持原投诉几率");
+        Check(NonProsecutionRules.ScaledChanceBasisPoints(8000, 2500) == 6000, "25% 不追究率使 80% 相对缩减为 60%");
+        Check(NonProsecutionRules.ScaledChanceBasisPoints(10000, 5000) == 5000, "50% 不追究率使原 100% 缩减为 50%");
+        Check(NonProsecutionRules.ScaledChanceBasisPoints(10000, 10000) == 0, "100% 不追究率使投诉几率为 0");
+        Check(NonProsecutionRules.ScaledChanceBasisPoints(1234, 10000) == 0, "100% 不追究率对任意原几率均为 0");
+        Check(NonProsecutionRules.ScaledChanceBasisPoints(0, 5000) == 0, "原几率为 0 时缩减后仍为 0");
+        Check(NonProsecutionRules.BlocksAllComplaints(10000), "100% 不追究率阻断全部投诉顾客生成");
+        Check(!NonProsecutionRules.BlocksAllComplaints(9999), "99.99% 不追究率尚未完全阻断");
+
+        Check(NonProsecutionRules.StillBecomesComplaint(0, 0), "0% 不追究时 roll=0 仍生成投诉顾客");
+        Check(NonProsecutionRules.StillBecomesComplaint(0, 9999), "0% 不追究时任意合法 roll 仍生成");
+        Check(NonProsecutionRules.StillBecomesComplaint(2500, 7499), "25% 不追究时 roll=7499 仍生成");
+        Check(!NonProsecutionRules.StillBecomesComplaint(2500, 7500), "25% 不追究时 roll=7500 不再生成");
+        Check(NonProsecutionRules.StillBecomesComplaint(5000, 4999), "50% 不追究时 roll=4999 仍可生成（随后四分之一惩罚）");
+        Check(!NonProsecutionRules.StillBecomesComplaint(5000, 5000), "50% 不追究时 roll=5000 不再生成");
+        Check(!NonProsecutionRules.StillBecomesComplaint(10000, 0), "100% 不追究时绝不会生成投诉顾客");
+        Check(!NonProsecutionRules.StillBecomesComplaint(10000, 9999), "100% 不追究时任意 roll 都不生成");
+
+        Check(!NonProsecutionRules.ShouldQuarterPenalties(false, 10000), "未捕获顾客即使名义 100% 也不触发四分之一惩罚");
+        Check(!NonProsecutionRules.ShouldQuarterPenalties(true, 4999), "已捕获 49.99% 不追究率不触发四分之一");
+        Check(!NonProsecutionRules.ShouldQuarterPenalties(true, 4950), "已捕获 49.5%（信任 66）不触发四分之一");
+        Check(NonProsecutionRules.ShouldQuarterPenalties(true, 5000), "已捕获恰好 50% 触发四分之一惩罚");
+        Check(NonProsecutionRules.ShouldQuarterPenalties(true, 5025), "已捕获 50.25%（信任 67）触发四分之一惩罚");
+        Check(NonProsecutionRules.ShouldQuarterPenalties(true, 10000), "已捕获 100% 也标记可四分之一（实际不会生成投诉）");
+
+        Check(NonProsecutionRules.QuarterAmount(0) == 0, "赔偿 0 的四分之一为 0");
+        Check(NonProsecutionRules.QuarterAmount(100) == 25, "赔偿 100 的四分之一为 25");
+        Check(NonProsecutionRules.QuarterAmount(101) == 25, "赔偿 101 向 0 取整为 25");
+        Check(NonProsecutionRules.QuarterAmount(3) == 0, "赔偿 3 向 0 取整为 0");
+        Check(NonProsecutionRules.QuarterAmount(-8) == -2, "负金额向 0 取整：-8/4=-2");
+        Check(NonProsecutionRules.QuarterReputationLoss(-20) == -5, "声望扣除 -20 四分之一为 -5");
+        Check(NonProsecutionRules.QuarterReputationLoss(-7) == -1, "声望扣除 -7 向 0 取整为 -1");
+        Check(NonProsecutionRules.QuarterReputationLoss(-1) == 0, "声望扣除 -1 向 0 取整为 0");
+        Check(NonProsecutionRules.QuarterReputationLoss(0) == 0, "声望扣除 0 四分为 0");
+
+        NonProsecutionRules.ComputeComplaintTotals(
+            40,
+            false,
+            10,
+            -2,
+            null,
+            out int refundOnly,
+            out int repOnly);
+        Check(refundOnly == 40 && repOnly == -2, "仅退款：max(40, 25+10)=40，声望 -2");
+
+        NonProsecutionRules.ComputeComplaintTotals(
+            40,
+            true,
+            10,
+            -5,
+            null,
+            out int refundComp,
+            out int repComp);
+        Check(refundComp == 80 && repComp == -5, "要求赔偿：max(80, 50+10)=80，声望 -5");
+
+        NonProsecutionRules.ComputeComplaintTotals(
+            10,
+            true,
+            100,
+            -30,
+            new[]
+            {
+                new NonProsecutionRelatedItem(100, 5),
+                new NonProsecutionRelatedItem(40, 2)
+            },
+            out int refundWithOthers,
+            out int repWithOthers);
+        Check(refundWithOthers == 215, "要求赔偿含其他商品 trunc 后总赔偿 215");
+        Check(repWithOthers == -20, "声望先加总再钳制到下限 -20");
+
+        int qRefund = refundWithOthers;
+        int qRep = repWithOthers;
+        NonProsecutionRules.ApplyQuarterIfNeeded(true, 5000, ref qRefund, ref qRep);
+        Check(qRefund == 53 && qRep == -5, "≥50% 时先原版最终值再四分之一：215/4=53，-20/4=-5");
+
+        int noCapRefund = 215;
+        int noCapRep = -20;
+        NonProsecutionRules.ApplyQuarterIfNeeded(false, 8000, ref noCapRefund, ref noCapRep);
+        Check(noCapRefund == 215 && noCapRep == -20, "非苗床顾客不追究率不生效，赔偿与声望不变");
+
+        int belowRefund = 100;
+        int belowRep = -12;
+        NonProsecutionRules.ApplyQuarterIfNeeded(true, 4999, ref belowRefund, ref belowRep);
+        Check(belowRefund == 100 && belowRep == -12, "49.99% 边界不触发四分之一");
+
+        int bestTrust = NonProsecutionRules.SelectBestTrust(new[] { 10, 90, 40 }, out bool trustCaptured);
+        Check(trustCaptured && bestTrust == 90 && NonProsecutionRules.RateBasisPoints(true, bestTrust) == 6750, "多份同角色苗床取最高信任度 90（不追究率 67.5%）");
+
         if (failures != 0)
         {
             Environment.ExitCode = 1;

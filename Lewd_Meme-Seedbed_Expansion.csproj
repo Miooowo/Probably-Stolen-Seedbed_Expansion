@@ -12,9 +12,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="Tests/**;_decomp/**;_scan/**" />
-    <None Remove="Tests/**;_decomp/**;_scan/**" />
-    <EmbeddedResource Remove="Tests/**;_decomp/**;_scan/**" />
+    <Compile Remove="Tests/**;_decomp/**;_decompile_tmp/**;_scan/**" />
+    <None Remove="Tests/**;_decomp/**;_decompile_tmp/**;_scan/**" />
+    <EmbeddedResource Remove="Tests/**;_decomp/**;_decompile_tmp/**;_scan/**" />
   </ItemGroup>
 
   <ItemGroup>

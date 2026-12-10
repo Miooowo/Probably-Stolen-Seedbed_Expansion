@@ -60,3 +60,5 @@ familiar_body_tooltip,熟络肉体\n当前苗床好感度：{0}\n议价预算加
 familiar_body_bargain_bonus,{0} 接受概率来自熟络肉体（苗床信任度 {1}）
 familiar_body_guest_line,熟络肉体：预算 {0}（好感 {1}）/ 成功率 {2}（信任 {3}）
 rep_overflow_note,声望溢转 Lv.{0} 累计 {1} 转化率 {2}
+non_prosecution_note,不追究率 {0}
+non_prosecution_guest_line,不追究率 {0}（信任 {1}）
