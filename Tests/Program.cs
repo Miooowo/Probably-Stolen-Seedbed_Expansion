@@ -428,6 +428,41 @@ static class Program
         Check(CommonSenseServiceCostRules.ShouldRestoreOnEnd(true), "结束时应恢复已改过的情报费");
         Check(!CommonSenseServiceCostRules.ShouldRestoreOnEnd(false), "未改价则结束时无需恢复");
 
+        // 下层区食物银行：好感≥200 全价；199 仍半价；非苗床保持半价；多苗床取最高
+        Check(FoodBankFullPriceRules.IsFoodBankBuyer("foodBankBuyer"), "识别食物银行顾客 identifier");
+        Check(!FoodBankFullPriceRules.IsFoodBankBuyer("foodBuyer"), "普通食物买客不是食物银行");
+        Check(!FoodBankFullPriceRules.IsFoodBankBuyer(null), "空 identifier 不是食物银行");
+        Check(!FoodBankFullPriceRules.ShouldPayFullPrice(false, 200), "未捕获即使好感 200 仍不全价");
+        Check(!FoodBankFullPriceRules.ShouldPayFullPrice(false, 999), "未捕获即使好感 999 仍不全价");
+        Check(!FoodBankFullPriceRules.ShouldPayFullPrice(true, 199), "已捕获好感 199 仍不全价（边界下）");
+        Check(FoodBankFullPriceRules.ShouldPayFullPrice(true, 200), "已捕获好感 200 触发全价（边界）");
+        Check(FoodBankFullPriceRules.ShouldPayFullPrice(true, 201), "已捕获好感 201 仍全价");
+        Check(FoodBankFullPriceRules.ShouldPayFullPrice(true, int.MaxValue), "已捕获极大好感仍全价");
+        Check(!FoodBankFullPriceRules.ShouldPayFullPrice(true, 0), "已捕获好感 0 不全价");
+        Check(!FoodBankFullPriceRules.ShouldPayFullPrice(true, -1), "已捕获负好感不全价");
+        Check(FoodBankFullPriceRules.EffectiveSellValueMod(false) == -50, "半价对应 discountSell50 的 -50 价值修正");
+        Check(FoodBankFullPriceRules.EffectiveSellValueMod(true) == 0, "全价对应 0 价值修正");
+        Check(Math.Abs(FoodBankFullPriceRules.BuyPriceMultiplier(false) - 0.5) < 0.0001, "半价倍率为 0.5");
+        Check(Math.Abs(FoodBankFullPriceRules.BuyPriceMultiplier(true) - 1.0) < 0.0001, "全价倍率为 1.0");
+        Check(FoodBankFullPriceRules.ApplyValueMod(100, -50) == 50, "市价 100 半价后为 50");
+        Check(FoodBankFullPriceRules.ApplyValueMod(100, 0) == 100, "市价 100 全价保持 100");
+        Check(FoodBankFullPriceRules.ApplyValueMod(1, -50) == 0, "市价 1 半价向 0 取整为 0");
+        Check(FoodBankFullPriceRules.ShouldApplyHalfPriceFeature(true, false, 200), "非苗床食物银行仍挂半价 feature");
+        Check(FoodBankFullPriceRules.ShouldApplyHalfPriceFeature(true, true, 199), "好感 199 仍挂半价 feature");
+        Check(!FoodBankFullPriceRules.ShouldApplyHalfPriceFeature(true, true, 200), "好感 200 不挂半价 feature");
+        Check(!FoodBankFullPriceRules.ShouldApplyHalfPriceFeature(false, true, 200), "非食物银行不挂食物银行半价 feature");
+        Check(!FoodBankFullPriceRules.ShouldRewriteDialogue(true, true, 199), "好感 199 不替换食物银行对话");
+        Check(FoodBankFullPriceRules.ShouldRewriteDialogue(true, true, 200), "好感 200 替换食物银行对话");
+        Check(!FoodBankFullPriceRules.ShouldRewriteDialogue(false, true, 200), "非食物银行不替换对话");
+        Check(!FoodBankFullPriceRules.TryResolveBestAffection(null, out int affNull) && affNull == 0, "无匹配苗床时解析失败");
+        Check(!FoodBankFullPriceRules.TryResolveBestAffection(Array.Empty<int>(), out int affEmpty) && affEmpty == 0, "空匹配列表解析失败");
+        Check(FoodBankFullPriceRules.TryResolveBestAffection(new[] { 12, 85, 40 }, out int affMulti) && affMulti == 85, "多份同角色苗床取最高好感 85");
+        Check(FoodBankFullPriceRules.TryResolveBestAffection(new[] { 199, 50 }, out int aff199) && aff199 == 199 && !FoodBankFullPriceRules.ShouldPayFullPrice(true, aff199), "多苗床最高 199 仍半价");
+        Check(FoodBankFullPriceRules.TryResolveBestAffection(new[] { 150, 200, 180 }, out int aff200) && aff200 == 200 && FoodBankFullPriceRules.ShouldPayFullPrice(true, aff200), "多苗床最高 200 全价");
+        Check(FoodBankFullPriceRules.HalfPriceFeatureId == "discountSell50", "半价 feature id 与原版 DiscountSell50 一致");
+        Check(FoodBankFullPriceRules.ClientIdentifier == "foodBankBuyer", "顾客 identifier 与 CreateFoodBankBuyer 一致");
+        Check(FoodBankFullPriceRules.AffectionThreshold == 200, "全价好感阈值为 200");
+
         // 熟络肉体：好感→预算加成边界（未捕获 / 0 / 负值 / 1 / 100 / 199 / 200 / 超过 200）
         Check(FamiliarBodyRules.BudgetBonusBasisPoints(false, 0) == 0, "未捕获且 0 好感时预算加成为 0%");
         Check(FamiliarBodyRules.BudgetBonusBasisPoints(false, 100) == 0, "未捕获即使 100 好感也不获得预算加成");

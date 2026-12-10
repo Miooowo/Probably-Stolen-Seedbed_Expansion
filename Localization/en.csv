@@ -62,3 +62,6 @@ familiar_body_guest_line,Familiar Body: Budget {0} (Aff {1}) / Chance {2} (Trust
 rep_overflow_note,Rep Overflow Lv.{0} Total {1} Rate {2}
 non_prosecution_note,Non-Prosecution {0}
 non_prosecution_guest_line,Non-Prosecution {0} (Trust {1})
+food_bank_full_price_1,"Master... I work at the Lower Levels bank."
+food_bank_full_price_2,"If it's you, I'll buy the food at full price."
+food_bank_full_price_3,"And once the budget's gone, donations are more than welcome♥"

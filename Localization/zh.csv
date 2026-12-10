@@ -62,3 +62,6 @@ familiar_body_guest_line,熟络肉体：预算 {0}（好感 {1}）/ 成功率 {2
 rep_overflow_note,声望溢转 Lv.{0} 累计 {1} 转化率 {2}
 non_prosecution_note,不追究率 {0}
 non_prosecution_guest_line,不追究率 {0}（信任 {1}）
+food_bank_full_price_1,主人……我在下层区银行工作。
+food_bank_full_price_2,如果是你，我会全价买下食物的。
+food_bank_full_price_3,预算用完后，捐赠也是非常可以的呢♥

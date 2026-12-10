@@ -3,4 +3,5 @@ obj/
 .vs/
 _scan/
 _decompile_tmp/
+_tmp_decompile/
 *.user

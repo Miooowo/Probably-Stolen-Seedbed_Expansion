@@ -24,6 +24,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             FamiliarBody.Reset();
             SeedbedRepOverflow.Reset();
+            FoodBankFullPrice.Reset();
             ElectronicMaidenBadge.Disable();
             ElectronicMaiden.DetachAllOutputs();
             OriginPheromone.Stop();

@@ -14,5 +14,6 @@
     <Compile Include="..\ListedSeedbedRules.cs" />
     <Compile Include="..\NonProsecutionRules.cs" />
     <Compile Include="..\CommonSenseServiceCostRules.cs" />
+    <Compile Include="..\FoodBankFullPriceRules.cs" />
   </ItemGroup>
 </Project>
