@@ -394,25 +394,57 @@ static class Program
             "异常超大 endActionDelay 钳制到 5s 上限避免永久锁定");
 
         // 7) 情报贩子（INFORMATION_DEALER）：可侵蚀、可发言；常识改变把 serviceCost 按买入折扣下调
+        //    鉴定服务（APPRAISAL_SERVICE）：可侵蚀、可发言；常识改变把鉴定服务费按卖出加价上调
         const int IntentInformationDealer = CommonSenseServiceCostRules.IntentInformationDealer;
+        const int IntentAppraisalService = CommonSenseServiceCostRules.IntentAppraisalService;
         Check(IntentInformationDealer == 10, "INFORMATION_DEALER 枚举值为 10");
+        Check(IntentAppraisalService == 14, "APPRAISAL_SERVICE 枚举值为 14");
         Check(CommonSenseServiceCostRules.IsInformationDealer(IntentInformationDealer), "识别情报贩子意图");
         Check(!CommonSenseServiceCostRules.IsInformationDealer(IntentBuy), "普通买客不是情报贩子");
+        Check(CommonSenseServiceCostRules.IsAppraisalService(IntentAppraisalService), "识别鉴定服务意图");
+        Check(!CommonSenseServiceCostRules.IsAppraisalService(IntentInformationDealer), "情报贩子不是鉴定服务");
+        Check(
+            CommonSenseServiceCostRules.GetAdjustmentKind(IntentInformationDealer)
+                == CommonSenseServiceCostRules.AdjustmentKind.BuyDiscount,
+            "情报贩子调整方向为买入折扣");
+        Check(
+            CommonSenseServiceCostRules.GetAdjustmentKind(IntentAppraisalService)
+                == CommonSenseServiceCostRules.AdjustmentKind.SellMarkup,
+            "鉴定服务调整方向为卖出加价");
+        Check(
+            CommonSenseServiceCostRules.GetAdjustmentKind(IntentBuy)
+                == CommonSenseServiceCostRules.AdjustmentKind.None,
+            "普通买客无服务费调整");
         Check(
             GuestErosionRules.Evaluate(true, IntentInformationDealer, true, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.None,
             "可遣散情报贩子允许侵蚀");
         Check(
             GuestErosionRules.Evaluate(true, IntentInformationDealer, false, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.InspectionOrEvent,
             "不可遣散情报贩子仍按事件门控禁止侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentAppraisalService, true, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.None,
+            "可遣散鉴定服务顾客允许侵蚀");
+        Check(
+            GuestErosionRules.Evaluate(true, IntentAppraisalService, false, true, false, false, false, false, false, false, false, false) == GuestErosionBlockReason.InspectionOrEvent,
+            "不可遣散鉴定服务顾客仍按事件门控禁止侵蚀");
         Check(!CommonSenseSpeechRules.ShouldSuppress(IntentInformationDealer, true), "常识改变允许情报贩子发言");
         Check(CommonSenseSpeechRules.ShouldSuppress(IntentInformationDealer, false), "常识改变对不可遣散情报贩子禁言");
-        Check(CommonSenseServiceCostRules.DiscountPercent == 35, "情报费折扣与常识改变买入折扣一致为 35%");
+        Check(!CommonSenseSpeechRules.ShouldSuppress(IntentAppraisalService, true), "常识改变允许鉴定服务顾客发言");
+        Check(CommonSenseSpeechRules.ShouldSuppress(IntentAppraisalService, false), "常识改变对不可遣散鉴定服务顾客禁言");
+        Check(CommonSenseServiceCostRules.Percent == 35, "服务费调整比例与常识改变买卖折扣一致为 35%");
+        Check(CommonSenseServiceCostRules.DiscountPercent == 35, "DiscountPercent 别名仍为 35");
         Check(CommonSenseServiceCostRules.ApplyBuyDiscount(50, 35) == 32, "原版情报费 50 打折后为 32（向 0 取整）");
         Check(CommonSenseServiceCostRules.ApplyBuyDiscount(0, 35) == 0, "0 情报费保持 0");
         Check(CommonSenseServiceCostRules.ApplyBuyDiscount(1, 35) == 0, "1 情报费打折后向 0 取整为 0");
         Check(CommonSenseServiceCostRules.ApplyBuyDiscount(50, 0) == 50, "0% 折扣不改价");
         Check(CommonSenseServiceCostRules.ApplyBuyDiscount(50, 100) == 0, "100% 折扣归零");
         Check(CommonSenseServiceCostRules.ApplyBuyDiscount(-10, 35) == 0, "负情报费钳为 0");
+        Check(CommonSenseServiceCostRules.ApplySellMarkup(50, 35) == 67, "鉴定服务费 50 加价后为 67（向 0 取整）");
+        Check(CommonSenseServiceCostRules.ApplySellMarkup(0, 35) == 0, "0 鉴定服务费保持 0");
+        Check(CommonSenseServiceCostRules.ApplySellMarkup(1, 35) == 1, "1 鉴定服务费加价后向 0 取整仍为 1");
+        Check(CommonSenseServiceCostRules.ApplySellMarkup(50, 0) == 50, "0% 加价不改价");
+        Check(CommonSenseServiceCostRules.ApplySellMarkup(-10, 35) == 0, "负鉴定服务费钳为 0");
+        Check(CommonSenseServiceCostRules.ApplySellMarkup(100, 35) == 135, "鉴定服务费 100 加价后为 135");
         Check(
             CommonSenseServiceCostRules.EffectiveServiceCost(50, IntentInformationDealer, true, 35) == 32,
             "常识改变生效时情报贩子显示折扣价");
@@ -421,12 +453,50 @@ static class Program
             "常识改变未生效时情报贩子保持原价");
         Check(
             CommonSenseServiceCostRules.EffectiveServiceCost(50, IntentBuy, true, 35) == 50,
-            "常识改变不改非情报贩子的 serviceCost");
+            "常识改变不改普通买客的 serviceCost");
+        Check(
+            CommonSenseServiceCostRules.EffectiveServiceCost(50, IntentAppraisalService, true, 35) == 67,
+            "常识改变生效时鉴定意图按卖出加价（若存在 serviceCost）");
+        Check(
+            CommonSenseServiceCostRules.EffectiveServiceCost(50, IntentAppraisalService, false, 35) == 50,
+            "常识改变未生效时鉴定意图保持原价");
+        Check(
+            CommonSenseServiceCostRules.EffectiveAppraisalFee(50, true, 35) == 67,
+            "常识改变生效时鉴定服务费 +35%（向 0 取整）");
+        Check(
+            CommonSenseServiceCostRules.EffectiveAppraisalFee(50, false, 35) == 50,
+            "常识改变未生效时鉴定服务费保持原价");
+        Check(
+            CommonSenseServiceCostRules.EffectiveAppraisalFee(0, true, 35) == 0,
+            "0 鉴定服务费加价后仍为 0");
+        Check(
+            CommonSenseServiceCostRules.ApplyAdjustment(50, IntentInformationDealer, 35) == 32,
+            "ApplyAdjustment 对情报贩子走买入折扣");
+        Check(
+            CommonSenseServiceCostRules.ApplyAdjustment(50, IntentAppraisalService, 35) == 67,
+            "ApplyAdjustment 对鉴定服务走卖出加价");
+        Check(
+            CommonSenseServiceCostRules.ApplyAdjustment(50, IntentBuy, 35) == 50,
+            "ApplyAdjustment 对普通买客不改价");
         Check(CommonSenseServiceCostRules.ShouldApplyOnActivate(IntentInformationDealer, false), "激活时可对情报贩子改价");
         Check(!CommonSenseServiceCostRules.ShouldApplyOnActivate(IntentInformationDealer, true), "已改价后不再重复打折");
-        Check(!CommonSenseServiceCostRules.ShouldApplyOnActivate(IntentBuy, false), "非情报贩子激活时不改 serviceCost");
-        Check(CommonSenseServiceCostRules.ShouldRestoreOnEnd(true), "结束时应恢复已改过的情报费");
+        Check(CommonSenseServiceCostRules.ShouldApplyOnActivate(IntentAppraisalService, false), "激活时可对鉴定服务加价");
+        Check(!CommonSenseServiceCostRules.ShouldApplyOnActivate(IntentAppraisalService, true), "已加价后不再重复提高鉴定服务费");
+        Check(!CommonSenseServiceCostRules.ShouldApplyOnActivate(IntentBuy, false), "普通买客激活时不改服务费");
+        Check(CommonSenseServiceCostRules.ShouldRestoreOnEnd(true), "结束时应恢复已改过的服务费状态");
         Check(!CommonSenseServiceCostRules.ShouldRestoreOnEnd(false), "未改价则结束时无需恢复");
+        // 重复触发不叠加：第二次 ShouldApplyOnActivate(alreadyAdjusted=true) 为 false；
+        // 对同一基数再 Apply* 一次会改变数值，因此运行时必须靠 alreadyAdjusted 门控。
+        Check(
+            CommonSenseServiceCostRules.ApplyBuyDiscount(
+                CommonSenseServiceCostRules.ApplyBuyDiscount(50, 35),
+                35) == 20,
+            "若重复打折会从 32 再降到 20（证明需要 alreadyAdjusted 防叠加）");
+        Check(
+            CommonSenseServiceCostRules.ApplySellMarkup(
+                CommonSenseServiceCostRules.ApplySellMarkup(50, 35),
+                35) == 90,
+            "若重复加价会从 67 再升到 90（证明需要 alreadyAdjusted 防叠加）");
 
         // 下层区食物银行：好感≥200 全价；199 仍半价；非苗床保持半价；多苗床取最高
         Check(FoodBankFullPriceRules.IsFoodBankBuyer("foodBankBuyer"), "识别食物银行顾客 identifier");

@@ -12,7 +12,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         public const string TouchLine = "嗯♥……感觉……脑袋变奇怪了……";
         const string BuyId = "commonSenseBuying";
         const string SellId = "commonSenseSelling";
-        const int Percent = CommonSenseServiceCostRules.DiscountPercent;
+        const int Percent = CommonSenseServiceCostRules.Percent;
 
         static StoreClientInstance markedVisit;
         static StoreClient marked;
@@ -526,6 +526,23 @@ namespace Lewd_Meme_Seedbed_Expansion
             RefreshNegotiation();
         }
 
+        public static bool ShouldBoostAppraisalFee()
+        {
+            try
+            {
+                if (!Active() || !serviceCostAdjusted || marked == null)
+                {
+                    return false;
+                }
+
+                return CommonSenseServiceCostRules.IsAppraisalService((int)marked.clientIntent);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         static void ApplyServiceCostDiscount(StoreClient client)
         {
             if (client == null
@@ -534,9 +551,23 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return;
             }
 
-            serviceCostBase = client.serviceCost;
-            client.serviceCost = CommonSenseServiceCostRules.ApplyBuyDiscount(serviceCostBase, Percent);
-            serviceCostAdjusted = true;
+            int intent = (int)client.clientIntent;
+            CommonSenseServiceCostRules.AdjustmentKind kind =
+                CommonSenseServiceCostRules.GetAdjustmentKind(intent);
+            if (kind == CommonSenseServiceCostRules.AdjustmentKind.BuyDiscount)
+            {
+                serviceCostBase = client.serviceCost;
+                client.serviceCost = CommonSenseServiceCostRules.ApplyBuyDiscount(serviceCostBase, Percent);
+                serviceCostAdjusted = true;
+                return;
+            }
+
+            if (kind == CommonSenseServiceCostRules.AdjustmentKind.SellMarkup)
+            {
+                // 鉴定服务费不写 serviceCost，结算见 CommonSenseAppraisalFeePatch。
+                serviceCostBase = 0;
+                serviceCostAdjusted = true;
+            }
         }
 
         static void RestoreServiceCost(StoreClient client)
@@ -549,7 +580,8 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             if (client != null
-                && CommonSenseServiceCostRules.IsInformationDealer((int)client.clientIntent))
+                && CommonSenseServiceCostRules.GetAdjustmentKind((int)client.clientIntent)
+                    == CommonSenseServiceCostRules.AdjustmentKind.BuyDiscount)
             {
                 client.serviceCost = serviceCostBase;
             }
