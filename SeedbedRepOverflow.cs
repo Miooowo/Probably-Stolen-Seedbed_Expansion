@@ -24,6 +24,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         static StoreClient tradeClient;
         static double beforeRep;
         static bool beforeRepReady;
+        static int pendingPopupCredits;
 
         public static void Reset()
         {
@@ -31,6 +32,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             tradeClient = null;
             beforeRep = 0.0;
             beforeRepReady = false;
+            pendingPopupCredits = 0;
         }
 
         public static void BeginTrade(StoreClient client)
@@ -39,10 +41,12 @@ namespace Lewd_Meme_Seedbed_Expansion
             tradeClient = tradeActive ? client : null;
             beforeRep = 0.0;
             beforeRepReady = false;
+            pendingPopupCredits = 0;
         }
 
         public static void EndTrade()
         {
+            FlushCreditPopup();
             Reset();
         }
 
@@ -129,6 +133,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                 if (pay > 0 && PlayerStore.Instance != null)
                 {
                     PlayerStore.Instance.ModCash(pay, true);
+                    pendingPopupCredits = SeedbedRepOverflowRules.MergeCreditPopupPay(pendingPopupCredits, pay);
                     Debug.Log(
                         "[苗床顾客侵蚀] 声望溢出 "
                         + SeedbedRepOverflowRules.FormatXp(overflow)
@@ -147,6 +152,41 @@ namespace Lewd_Meme_Seedbed_Expansion
             {
                 // 同一次交易只结算一次（OnItemTraded 仅调用一次 ModReputation）。
                 beforeRepReady = false;
+            }
+        }
+
+        // 原版 ModCash 本身不弹字；自定义提示走 StoreUIManager.Notify → ReputationUIManager.Notify
+        // （与声望增减 / 侵蚀横幅同一套顶部气泡）。同一次交易合并后在 EndTrade 只弹一次。
+        static void FlushCreditPopup()
+        {
+            int show = SeedbedRepOverflowRules.CreditPopupDisplayAmount(pendingPopupCredits);
+            pendingPopupCredits = 0;
+            if (show <= 0)
+            {
+                return;
+            }
+
+            try
+            {
+                string message = Loc.Text(
+                    "rep_overflow_credit_popup",
+                    "声望溢转 +{0}{1}",
+                    show,
+                    GeneralHelper.CreditIcon(true));
+                if (string.IsNullOrEmpty(message))
+                {
+                    return;
+                }
+
+                StoreUIManager ui = StoreUIManager.Instance;
+                if (ui != null)
+                {
+                    ui.Notify(message, "default");
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[苗床顾客侵蚀] 声望溢转飘字失败: " + ex.Message);
             }
         }
 

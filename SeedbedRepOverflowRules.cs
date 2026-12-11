@@ -211,5 +211,36 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             return whole + "." + frac.ToString("00");
         }
+
+        // 飘字：仅在实际发放整数信用点 ≥ 1 时显示；小数余数累积不打扰玩家。
+        // 同一次交易多次发放时用 MergeCreditPopupPay 合并为一次显示金额。
+        public static bool ShouldShowCreditPopup(int payCredits)
+        {
+            return payCredits >= 1;
+        }
+
+        public static int MergeCreditPopupPay(int accumulated, int pay)
+        {
+            int safeAccumulated = accumulated < 0 ? 0 : accumulated;
+            int safePay = pay < 0 ? 0 : pay;
+            if (!ShouldShowCreditPopup(safePay))
+            {
+                return safeAccumulated;
+            }
+
+            long sum = (long)safeAccumulated + safePay;
+            if (sum >= int.MaxValue)
+            {
+                return int.MaxValue;
+            }
+
+            return (int)sum;
+        }
+
+        public static int CreditPopupDisplayAmount(int accumulatedPay)
+        {
+            int safe = accumulatedPay < 0 ? 0 : accumulatedPay;
+            return ShouldShowCreditPopup(safe) ? safe : 0;
+        }
     }
 }

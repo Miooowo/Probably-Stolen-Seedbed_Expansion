@@ -60,6 +60,7 @@ familiar_body_tooltip,Familiar Body\nSeedbed Affection: {0}\nBargain Budget Bonu
 familiar_body_bargain_bonus,{0} accept chance from Familiar Body (Seedbed Trust {1})
 familiar_body_guest_line,Familiar Body: Budget {0} (Aff {1}) / Chance {2} (Trust {3})
 rep_overflow_note,Rep Overflow Lv.{0} Total {1} Rate {2}
+rep_overflow_credit_popup,Rep Overflow +{0}{1}
 non_prosecution_note,Non-Prosecution {0}
 non_prosecution_guest_line,Non-Prosecution {0} (Trust {1})
 food_bank_full_price_1,"Master... I work at the Lower Levels bank."

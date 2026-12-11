@@ -702,6 +702,19 @@ static class Program
         SeedbedRepOverflowRules.SplitCredits(0.5, rem05, out int pay1b, out int rem1b);
         Check(pay1b == 1 && rem1b == 0, "余数凑满 1 信用点后发放");
 
+        Check(!SeedbedRepOverflowRules.ShouldShowCreditPopup(0), "发放 0 信用点不显示飘字");
+        Check(!SeedbedRepOverflowRules.ShouldShowCreditPopup(-3), "负发放不显示飘字");
+        Check(SeedbedRepOverflowRules.ShouldShowCreditPopup(1), "发放 1 信用点显示飘字");
+        Check(SeedbedRepOverflowRules.ShouldShowCreditPopup(12), "发放多枚信用点显示飘字");
+        Check(SeedbedRepOverflowRules.CreditPopupDisplayAmount(0) == 0, "显示金额：0 不展示");
+        Check(SeedbedRepOverflowRules.CreditPopupDisplayAmount(7) == 7, "显示金额：取实际发放整数");
+        Check(SeedbedRepOverflowRules.MergeCreditPopupPay(0, 0) == 0, "合并：0+0 仍为 0");
+        Check(SeedbedRepOverflowRules.MergeCreditPopupPay(0, 3) == 3, "合并：首次发放记入累计");
+        Check(SeedbedRepOverflowRules.MergeCreditPopupPay(3, 0) == 3, "合并：0 发放不改变累计（小数余数路径）");
+        Check(SeedbedRepOverflowRules.MergeCreditPopupPay(3, 5) == 8, "合并：同一次交易多次发放相加");
+        Check(SeedbedRepOverflowRules.MergeCreditPopupPay(int.MaxValue - 1, 5) == int.MaxValue, "合并：溢出钳制到 int.MaxValue");
+        Check(SeedbedRepOverflowRules.CreditPopupDisplayAmount(SeedbedRepOverflowRules.MergeCreditPopupPay(2, 3)) == 5, "合并后显示合并总额");
+
         // 不追究率：信任换算 / 上限 100 / 几率缩减 / 100% 不投诉 / 49%/50% 边界 / 四分之一取整 / 非苗床不受影响
         Check(NonProsecutionRules.RateBasisPoints(false, 0) == 0, "未捕获且 0 信任时不追究率为 0%");
         Check(NonProsecutionRules.RateBasisPoints(false, 200) == 0, "未捕获即使高信任也不获得不追究率");
