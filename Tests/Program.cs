@@ -755,6 +755,35 @@ static class Program
         Check(SeedbedRepOverflowRules.MergeCreditPopupPay(int.MaxValue - 1, 5) == int.MaxValue, "合并：溢出钳制到 int.MaxValue");
         Check(SeedbedRepOverflowRules.CreditPopupDisplayAmount(SeedbedRepOverflowRules.MergeCreditPopupPay(2, 3)) == 5, "合并后显示合并总额");
 
+        // 特殊访客交易回写苗床好感/信任（对齐主模组 TradeSocial：×15 / ×10 + 小数累计）
+        Check(!TradeSocialSeedbedRules.ShouldBridge(true, true), "有 GuestBox 客人格时不桥接持有苗床");
+        Check(!TradeSocialSeedbedRules.ShouldBridge(true, false), "有客人格且无匹配苗床时不桥接");
+        Check(!TradeSocialSeedbedRules.ShouldBridge(false, false), "无客人格且无匹配苗床时不桥接");
+        Check(TradeSocialSeedbedRules.ShouldBridge(false, true), "无客人格（杰克逊等）且有匹配苗床时桥接");
+        Check(TradeSocialSeedbedRules.AffectionFactor == 15, "好感换算因子与主模组 TradeSocial 一致为 15");
+        Check(TradeSocialSeedbedRules.TrustFactor == 10, "信任换算因子与主模组 TradeSocial 一致为 10");
+
+        TradeSocialSeedbedRules.Accumulate(0.0, 0.0, 0.1, out double aff01, out double trs01, out int dAff01, out int dTrs01);
+        Check(dAff01 == 1 && Math.Abs(aff01 - 0.5) < 0.0000001, "声望 +0.1 → 好感累计 1.5 → 整数 +1 余 0.5");
+        Check(dTrs01 == 1 && Math.Abs(trs01) < 0.0000001, "声望 +0.1 → 信任累计 1.0 → 整数 +1 余 0");
+        Check(TradeSocialSeedbedRules.HasIntegerGain(dAff01, dTrs01), "产生整数增减时标记有增益");
+
+        TradeSocialSeedbedRules.Accumulate(0.5, 0.0, 0.02, out double affTiny, out double trsTiny, out int dAffTiny, out int dTrsTiny);
+        Check(dAffTiny == 0 && Math.Abs(affTiny - 0.8) < 0.0000001, "小数累计未满 1 时好感整数增量为 0（0.5+0.3=0.8）");
+        Check(dTrsTiny == 0 && Math.Abs(trsTiny - 0.2) < 0.0000001, "小数累计未满 1 时信任整数增量为 0（0+0.2=0.2）");
+        Check(!TradeSocialSeedbedRules.HasIntegerGain(dAffTiny, dTrsTiny), "仅小数累计时不标记整数增益");
+
+        TradeSocialSeedbedRules.Accumulate(0.8, 0.2, 0.02, out double affCross, out double trsCross, out int dAffCross, out int dTrsCross);
+        Check(dAffCross == 1 && Math.Abs(affCross - 0.1) < 0.0000001, "好感跨过整数：0.8+0.3 → +1 余 0.1");
+        Check(dTrsCross == 0 && Math.Abs(trsCross - 0.4) < 0.0000001, "信任仍未满：0.2+0.2 → +0 余 0.4");
+
+        TradeSocialSeedbedRules.Accumulate(0.0, 0.0, -0.1, out double affNeg, out double trsNeg, out int dAffNeg, out int dTrsNeg);
+        Check(dAffNeg == -1 && Math.Abs(affNeg - (-0.5)) < 0.0000001, "负向声望：好感 -1.5 → 整数 -1 余 -0.5（向零取整方向用 Ceiling）");
+        Check(dTrsNeg == -1 && Math.Abs(trsNeg) < 0.0000001, "负向声望：信任 -1.0 → 整数 -1 余 0");
+
+        TradeSocialSeedbedRules.Accumulate(0.0, 0.0, 0.0, out double aff0, out double trs0, out int dAff0, out int dTrs0);
+        Check(dAff0 == 0 && dTrs0 == 0 && Math.Abs(aff0) < 0.0000001 && Math.Abs(trs0) < 0.0000001, "零声望变化不产生累计");
+
         // 不追究率：信任换算 / 上限 100 / 几率缩减 / 100% 不投诉 / 49%/50% 边界 / 四分之一取整 / 非苗床不受影响
         Check(NonProsecutionRules.RateBasisPoints(false, 0) == 0, "未捕获且 0 信任时不追究率为 0%");
         Check(NonProsecutionRules.RateBasisPoints(false, 200) == 0, "未捕获即使高信任也不获得不追究率");
