@@ -95,11 +95,15 @@ namespace Lewd_Meme_Seedbed_Expansion
 
                 string name = string.IsNullOrEmpty(client.displayName) ? client.identifier : client.displayName;
                 bool isAug = client.isAug;
+                bool isOfficerLun = OfficerLun.Is(client);
                 made.name = name;
                 made.shortDescription = isAug ? AugmentSupport.IdentityKey : "特殊客人";
                 ItemFactory.SetStr(made, "MAIDEN_NAME", name);
                 ItemFactory.SetStr(made, "MAIDEN_IDENTITY", isAug ? AugmentSupport.IdentityKey : name);
-                ItemFactory.SetStr(made, "MAIDEN_IDENTITY_KEY", isAug ? AugmentSupport.IdentityKey : IdentityKey(client, name));
+                ItemFactory.SetStr(
+                    made,
+                    "MAIDEN_IDENTITY_KEY",
+                    isAug ? AugmentSupport.IdentityKey : IdentityKey(client, name));
                 ItemFactory.SetStr(made, "MAIDEN_FACTION", FactionOf(client));
                 ItemFactory.SetStr(made, "MAIDEN_JOB", JobOf(client));
                 made.EnableTag(Marker);
@@ -107,12 +111,19 @@ namespace Lewd_Meme_Seedbed_Expansion
                 if (isAug)
                 {
                     made.EnableTag("MAIDEN_AUGMENTED");
-                    TryApplyAugPortrait(made, client);
                 }
+
+                // 非改造体特殊客人也套用来访立绘（伦警官 officer_lun 等），否则客人格与苗床脸对不上。
+                TryApplyClientPortrait(made, client);
 
                 if (JacksonTrade.IsJackson(client))
                 {
                     made.EnableTag(JacksonTrade.Marker);
+                }
+
+                if (isOfficerLun)
+                {
+                    OfficerLun.Normalize(made);
                 }
 
                 if (!isAug && BroodSync.IsHeld(name))
@@ -136,7 +147,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
         }
 
-        static void TryApplyAugPortrait(GameItem made, StoreClient client)
+        static void TryApplyClientPortrait(GameItem made, StoreClient client)
         {
             if (made == null || client == null)
             {
@@ -169,7 +180,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("[苗床顾客侵蚀] 改造体卡片立绘设置失败: " + ex.Message);
+                Debug.LogWarning("[苗床顾客侵蚀] 特殊客人立绘设置失败: " + ex.Message);
             }
         }
 
@@ -251,6 +262,11 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return "special:lewd_meme_SpecialNPC.mentor";
             }
 
+            if (OfficerLun.Is(client))
+            {
+                return OfficerLun.IdentityKey;
+            }
+
             string id = client.identifier;
 
             if (string.IsNullOrEmpty(id))
@@ -258,7 +274,8 @@ namespace Lewd_Meme_Seedbed_Expansion
                 id = name;
             }
 
-            return "special:" + id;
+            string keyed = "special:" + id;
+            return OfficerLunRules.PreferStableKey(keyed, client.spriteName, name);
         }
 
         static string FactionOf(StoreClient client)

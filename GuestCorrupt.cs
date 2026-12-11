@@ -788,6 +788,12 @@ namespace Lewd_Meme_Seedbed_Expansion
             {
                 maiden.EnableTag(SpecialNpc.Marker);
                 JacksonTrade.Keep(maiden, guest);
+                OfficerLun.Keep(maiden, guest);
+            }
+
+            if (OfficerLun.IsMaiden(guest) || OfficerLun.IsMaiden(maiden))
+            {
+                OfficerLun.Normalize(maiden);
             }
 
             bool keepDescription = false;

@@ -87,6 +87,8 @@ namespace Lewd_Meme_Seedbed_Expansion
 
                 bool visitorIsJackson = JacksonTrade.IsJackson(client);
                 bool visitorIsMentor = MentorSeedbed.Is(client);
+                bool visitorIsOfficerLun = OfficerLun.Is(client)
+                    || (guestCard != null && OfficerLun.IsMaiden(guestCard));
                 bool visitorIsSpecial = SpecialNpc.IsSpecial(client)
                     || (guestCard != null && guestCard.IsTag(SpecialNpc.Marker));
 
@@ -96,7 +98,14 @@ namespace Lewd_Meme_Seedbed_Expansion
                     visitorName = client.displayName;
                 }
 
-                string visitorKey = ResolveVisitorKey(client, guestCard, visitorIsJackson, visitorIsMentor, visitorIsSpecial, visitorName);
+                string visitorKey = ResolveVisitorKey(
+                    client,
+                    guestCard,
+                    visitorIsJackson,
+                    visitorIsMentor,
+                    visitorIsOfficerLun,
+                    visitorIsSpecial,
+                    visitorName);
                 List<GameItem> candidates = CollectOwnedCandidateItems();
                 List<int> matchedAffections = null;
                 List<int> matchedTrusts = null;
@@ -129,11 +138,13 @@ namespace Lewd_Meme_Seedbed_Expansion
                         bool isMentorMaiden = item.IsTag(MentorSeedbed.Marker)
                             || itemKey == FamiliarBodyMatchRules.MentorIdentityKey
                             || (itemSpriteSrc == MentorSpriteSrc && itemName == MentorMaidenName);
+                        bool isOfficerLunMaiden = OfficerLun.IsMaiden(item);
 
                         if (!FamiliarBodyMatchRules.IsCapturedSeedbedMatch(
                             false,
                             visitorIsJackson,
                             visitorIsMentor,
+                            visitorIsOfficerLun,
                             visitorIsSpecial,
                             visitorName,
                             visitorKey,
@@ -145,6 +156,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                             item.IsTag("MAIDEN_AUGMENTED"),
                             isJacksonMaiden,
                             isMentorMaiden,
+                            isOfficerLunMaiden,
                             item.IsTag(SpecialNpc.Marker),
                             itemName,
                             itemKey))
@@ -736,6 +748,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             GameItem guestCard,
             bool isJackson,
             bool isMentor,
+            bool isOfficerLun,
             bool isSpecial,
             string visitorName)
         {
@@ -749,7 +762,24 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return FamiliarBodyMatchRules.MentorIdentityKey;
             }
 
+            if (isOfficerLun)
+            {
+                return FamiliarBodyMatchRules.OfficerLunIdentityKey;
+            }
+
             string key = guestCard == null ? null : ItemFactory.GetStr(guestCard, "MAIDEN_IDENTITY_KEY");
+            string sprite = guestCard == null ? null : ItemFactory.GetStr(guestCard, "MAIDEN_SPRITE_SRC");
+            if (string.IsNullOrEmpty(sprite) && client != null)
+            {
+                sprite = client.spriteName;
+            }
+
+            key = OfficerLunRules.PreferStableKey(key, sprite, visitorName);
+            if (!string.IsNullOrEmpty(key) && key == FamiliarBodyMatchRules.OfficerLunIdentityKey)
+            {
+                return key;
+            }
+
             if (!string.IsNullOrEmpty(key))
             {
                 return key;

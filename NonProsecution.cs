@@ -311,14 +311,21 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             bool visitorIsJackson = IsJacksonSold(soldItem);
             bool visitorIsMentor = IsMentorSold(soldItem);
-            bool visitorIsSpecial = visitorIsJackson || visitorIsMentor || IsSpecialSold(soldItem);
+            bool visitorIsOfficerLun = IsOfficerLunSold(soldItem);
+            bool visitorIsSpecial = visitorIsJackson || visitorIsMentor || visitorIsOfficerLun || IsSpecialSold(soldItem);
             string visitorName = soldItem.clientName;
-            string visitorKey = ResolveSoldVisitorKey(soldItem, visitorIsJackson, visitorIsMentor, visitorIsSpecial);
+            string visitorKey = ResolveSoldVisitorKey(
+                soldItem,
+                visitorIsJackson,
+                visitorIsMentor,
+                visitorIsOfficerLun,
+                visitorIsSpecial);
 
             CollectMatchedTrusts(
                 false,
                 visitorIsJackson,
                 visitorIsMentor,
+                visitorIsOfficerLun,
                 visitorIsSpecial,
                 visitorName,
                 visitorKey,
@@ -342,6 +349,8 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             bool visitorIsJackson = JacksonTrade.IsJackson(client);
             bool visitorIsMentor = MentorSeedbed.Is(client);
+            bool visitorIsOfficerLun = OfficerLun.Is(client)
+                || (guestCard != null && OfficerLun.IsMaiden(guestCard));
             bool visitorIsSpecial = SpecialNpc.IsSpecial(client)
                 || (guestCard != null && guestCard.IsTag(SpecialNpc.Marker));
 
@@ -351,11 +360,19 @@ namespace Lewd_Meme_Seedbed_Expansion
                 visitorName = client.displayName;
             }
 
-            string visitorKey = ResolveVisitorKey(client, guestCard, visitorIsJackson, visitorIsMentor, visitorIsSpecial, visitorName);
+            string visitorKey = ResolveVisitorKey(
+                client,
+                guestCard,
+                visitorIsJackson,
+                visitorIsMentor,
+                visitorIsOfficerLun,
+                visitorIsSpecial,
+                visitorName);
             CollectMatchedTrusts(
                 false,
                 visitorIsJackson,
                 visitorIsMentor,
+                visitorIsOfficerLun,
                 visitorIsSpecial,
                 visitorName,
                 visitorKey,
@@ -367,6 +384,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             bool visitorIsAug,
             bool visitorIsJackson,
             bool visitorIsMentor,
+            bool visitorIsOfficerLun,
             bool visitorIsSpecial,
             string visitorName,
             string visitorKey,
@@ -401,11 +419,13 @@ namespace Lewd_Meme_Seedbed_Expansion
                     bool isMentorMaiden = item.IsTag(MentorSeedbed.Marker)
                         || itemKey == FamiliarBodyMatchRules.MentorIdentityKey
                         || (itemSpriteSrc == MentorSpriteSrc && itemName == MentorMaidenName);
+                    bool isOfficerLunMaiden = OfficerLun.IsMaiden(item);
 
                     if (!FamiliarBodyMatchRules.IsCapturedSeedbedMatch(
                         visitorIsAug,
                         visitorIsJackson,
                         visitorIsMentor,
+                        visitorIsOfficerLun,
                         visitorIsSpecial,
                         visitorName,
                         visitorKey,
@@ -417,6 +437,7 @@ namespace Lewd_Meme_Seedbed_Expansion
                         item.IsTag("MAIDEN_AUGMENTED"),
                         isJacksonMaiden,
                         isMentorMaiden,
+                        isOfficerLunMaiden,
                         item.IsTag(SpecialNpc.Marker),
                         itemName,
                         itemKey))
@@ -458,10 +479,32 @@ namespace Lewd_Meme_Seedbed_Expansion
                 || id.StartsWith("lewd_meme_SpecialNPC.", StringComparison.Ordinal);
         }
 
+        static bool IsOfficerLunSold(SoldItem soldItem)
+        {
+            if (soldItem == null)
+            {
+                return false;
+            }
+
+            string id = soldItem.clientId ?? "";
+            string name = soldItem.clientName ?? "";
+            if (OfficerLunRules.IsDisplayName(name)
+                || id.Equals(OfficerLunRules.IdentityKey, StringComparison.Ordinal)
+                || OfficerLunRules.IsLegacyIdentityKey(id)
+                || (id.StartsWith("special:", StringComparison.Ordinal)
+                    && OfficerLunRules.IsLegacyIdentityKey(id)))
+            {
+                return true;
+            }
+
+            return id.Equals("lun", StringComparison.OrdinalIgnoreCase);
+        }
+
         static string ResolveSoldVisitorKey(
             SoldItem soldItem,
             bool isJackson,
             bool isMentor,
+            bool isOfficerLun,
             bool isSpecial)
         {
             if (isJackson)
@@ -472,6 +515,11 @@ namespace Lewd_Meme_Seedbed_Expansion
             if (isMentor)
             {
                 return FamiliarBodyMatchRules.MentorIdentityKey;
+            }
+
+            if (isOfficerLun)
+            {
+                return FamiliarBodyMatchRules.OfficerLunIdentityKey;
             }
 
             string id = soldItem.clientId;
@@ -488,6 +536,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             GameItem guestCard,
             bool isJackson,
             bool isMentor,
+            bool isOfficerLun,
             bool isSpecial,
             string visitorName)
         {
@@ -501,7 +550,24 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return FamiliarBodyMatchRules.MentorIdentityKey;
             }
 
+            if (isOfficerLun)
+            {
+                return FamiliarBodyMatchRules.OfficerLunIdentityKey;
+            }
+
             string key = guestCard == null ? null : ItemFactory.GetStr(guestCard, "MAIDEN_IDENTITY_KEY");
+            string sprite = guestCard == null ? null : ItemFactory.GetStr(guestCard, "MAIDEN_SPRITE_SRC");
+            if (string.IsNullOrEmpty(sprite) && client != null)
+            {
+                sprite = client.spriteName;
+            }
+
+            key = OfficerLunRules.PreferStableKey(key, sprite, visitorName);
+            if (!string.IsNullOrEmpty(key) && key == FamiliarBodyMatchRules.OfficerLunIdentityKey)
+            {
+                return key;
+            }
+
             if (!string.IsNullOrEmpty(key))
             {
                 return key;

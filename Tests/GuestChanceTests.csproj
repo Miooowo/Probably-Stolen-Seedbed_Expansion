@@ -10,6 +10,7 @@
     <Compile Include="..\ElectronicBadgeRasterizer.cs" />
     <Compile Include="..\ElectronicBadgeRules.cs" />
     <Compile Include="..\FamiliarBodyRules.cs" />
+    <Compile Include="..\OfficerLunRules.cs" />
     <Compile Include="..\SeedbedRepOverflowRules.cs" />
     <Compile Include="..\ListedSeedbedRules.cs" />
     <Compile Include="..\NonProsecutionRules.cs" />

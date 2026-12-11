@@ -579,35 +579,75 @@ static class Program
 
         // 苗床身份匹配边界：普通/特殊/杰克逊/导师/改造体/电子苗床/女儿/客人格/未持有/随机拾荒同名
         Check(
-            FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, false, false, false, false, false, false, false, "艾米莉", "拾荒客（普通）"),
+            FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, false, false, false, false, false, false, false, false, "艾米莉", "拾荒客（普通）"),
             "普通已捕获顾客匹配持有同名同身份苗床");
         Check(
-            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, false, false, false, false, false, false, false, "艾米莉", ""),
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, false, false, false, false, false, false, false, false, "艾米莉", ""),
             "无身份键的随机拾荒同名苗床不误判为已捕获顾客");
         Check(
-            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, false, false, false, false, false, false, false, "艾米莉", "矿工"),
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, false, false, false, false, false, false, false, false, "艾米莉", "矿工"),
             "不同身份的同名苗床不跨身份误匹配");
         Check(
-            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, "艾米莉", "拾荒客（普通）", false, true, false, false, false, false, false, false, false, "艾米莉", "拾荒客（普通）"),
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, false, "艾米莉", "拾荒客（普通）", false, true, false, false, false, false, false, false, false, false, "艾米莉", "拾荒客（普通）"),
             "未持有物品不计为已捕获苗床");
         Check(
-            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, true, false, false, false, false, false, false, "艾米莉", "拾荒客（普通）"),
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, true, false, false, false, false, false, false, false, "艾米莉", "拾荒客（普通）"),
             "客人格自身(MAIDEN_FROM_CLIENT)不计为已捕获苗床");
         Check(
-            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, false, true, false, false, false, false, false, "艾米莉", "拾荒客（普通）"),
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, false, true, false, false, false, false, false, false, "艾米莉", "拾荒客（普通）"),
             "女儿苗床不误判为已捕获顾客");
         Check(
-            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, false, false, true, false, false, false, false, "艾米莉", "拾荒客（普通）"),
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, false, "艾米莉", "拾荒客（普通）", true, true, false, false, true, false, false, false, false, false, "艾米莉", "拾荒客（普通）"),
             "电子苗床不误判为普通已捕获顾客");
         Check(
-            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(true, false, false, false, "改造体甲", "改造体", true, true, false, false, true, true, false, false, false, "改造体甲", "改造体"),
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(true, false, false, false, false, "改造体甲", "改造体", true, true, false, false, true, true, false, false, false, false, "改造体甲", "改造体"),
             "改造体访客不触发熟络肉体 Buff");
         Check(
-            FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, true, false, true, "杰克逊博士", "special:inventor", true, true, false, false, false, false, true, false, true, "杰克逊博士", "special:inventor"),
+            FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, true, false, false, true, "杰克逊博士", "special:inventor", true, true, false, false, false, false, true, false, false, true, "杰克逊博士", "special:inventor"),
             "杰克逊博士匹配其已捕获苗床");
         Check(
-            FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, true, true, "导师", "special:lewd_meme_SpecialNPC.mentor", true, true, false, false, false, false, false, true, true, "格蕾絲·莫爾", "special:lewd_meme_SpecialNPC.mentor"),
+            FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, true, false, true, "导师", "special:lewd_meme_SpecialNPC.mentor", true, true, false, false, false, false, false, true, false, true, "格蕾絲·莫爾", "special:lewd_meme_SpecialNPC.mentor"),
             "导师按专属标记/身份键匹配导师苗床（即使展示名不同）");
+
+        // 伦警官（officer_lun）：稳定身份键，避免不同来访类型 special:security* 对不上
+        Check(OfficerLunRules.IsSprite("officer_lun") && OfficerLunRules.IsSprite("OFFICER_LUN"), "officer_lun 立绘识别大小写不敏感");
+        Check(!OfficerLunRules.IsSprite("femaleSec1"), "普通治安部立绘不是伦警官");
+        Check(OfficerLunRules.IsDisplayName("伦警官") && OfficerLunRules.IsDisplayName("访客·伦警官"), "显示名含伦警官可识别");
+        Check(OfficerLunRules.IsClient("secRequisitionOfficer", "officer_lun", "治安检查官"), "立绘 officer_lun 即视为伦警官访客");
+        Check(OfficerLunRules.IsClient("secRequisitionOfficer", "femaleSec1", "伦警官"), "显示名伦警官即视为伦警官访客");
+        Check(!OfficerLunRules.IsClient("secRequisitionOfficer", "femaleSec1", "征用官"), "普通征用官不误判为伦警官");
+        Check(OfficerLunRules.PreferStableKey("special:securityInspector", "officer_lun", "治安检查官") == OfficerLunRules.IdentityKey, "检查来访旧键+officer_lun 立绘归一为稳定键");
+        Check(OfficerLunRules.PreferStableKey("special:secRequisitionOfficer", "officer_lun", "伦警官") == OfficerLunRules.IdentityKey, "征用来访旧键归一为稳定键");
+        Check(OfficerLunRules.PreferStableKey("守卫", "femaleSec1", "孔智敏") == "守卫", "普通治安顾客身份键保持不变");
+        Check(OfficerLunRules.IsMaiden(OfficerLunRules.IdentityKey, null, null), "稳定键苗床视为伦警官苗床");
+        Check(OfficerLunRules.IsMaiden("special:securityInspector", "officer_lun", "任意"), "旧检查键+officer_lun 立绘视为伦警官苗床");
+        Check(OfficerLunRules.IsMaiden("special:secRequisitionOfficer", null, "伦警官"), "旧征用键+伦警官名视为伦警官苗床");
+        Check(!OfficerLunRules.IsMaiden("special:securityInspector", null, "普通检查官"), "旧检查键无立绘且非伦警官名时不误判");
+        Check(!OfficerLunRules.IsMaiden("守卫", "femaleSec1", "孔智敏"), "普通守卫苗床不是伦警官");
+        Check(
+            FamiliarBodyMatchRules.IsCapturedSeedbedMatch(
+                false, false, false, true, true, "伦警官", OfficerLunRules.IdentityKey,
+                true, true, false, false, false, false, false, false, false, true,
+                "伦警官", "special:securityInspector"),
+            "伦警官来访可匹配旧检查来访键+伦警官名的苗床");
+        Check(
+            FamiliarBodyMatchRules.IsCapturedSeedbedMatch(
+                false, false, false, true, true, "伦警官", OfficerLunRules.IdentityKey,
+                true, true, false, false, false, false, false, false, false, true,
+                "伦警官", OfficerLunRules.IdentityKey),
+            "伦警官来访匹配稳定键苗床");
+        Check(
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(
+                false, false, false, true, true, "伦警官", OfficerLunRules.IdentityKey,
+                true, true, false, false, false, false, false, false, false, true,
+                "孔智敏", "守卫"),
+            "伦警官来访不误匹配普通守卫苗床");
+        Check(
+            !FamiliarBodyMatchRules.IsCapturedSeedbedMatch(
+                false, false, false, false, true, "征用官", "special:secRequisitionOfficer",
+                true, true, false, false, false, false, false, false, true, true,
+                "伦警官", OfficerLunRules.IdentityKey),
+            "非伦警官的特殊治安访客不会按伦警官苗床键匹配");
 
         // 在售苗床免费领取：特殊 NPC 访客键解析与柜台匹配
         Check(ListedSeedbedRules.ResolveVisitorKey("lewd_meme_SpecialNPC.mentor", true, false) == ListedSeedbedRules.KeyMentor, "导师访客解析为 mentor");

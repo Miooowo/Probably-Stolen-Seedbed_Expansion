@@ -319,11 +319,13 @@ namespace Lewd_Meme_Seedbed_Expansion
     {
         public const string AugIdentityKey = "改造体";
         public const string MentorIdentityKey = "special:lewd_meme_SpecialNPC.mentor";
+        public const string OfficerLunIdentityKey = OfficerLunRules.IdentityKey;
 
         public static bool IsCapturedSeedbedMatch(
             bool visitorIsAug,
             bool visitorIsJackson,
             bool visitorIsMentor,
+            bool visitorIsOfficerLun,
             bool visitorIsSpecial,
             string visitorName,
             string visitorKey,
@@ -335,6 +337,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             bool itemIsAugmented,
             bool itemIsJacksonMaiden,
             bool itemIsMentorMaiden,
+            bool itemIsOfficerLunMaiden,
             bool itemIsSpecialMaiden,
             string itemName,
             string itemKey)
@@ -362,6 +365,13 @@ namespace Lewd_Meme_Seedbed_Expansion
             if (visitorIsMentor)
             {
                 return itemIsMentorMaiden || itemKey == MentorIdentityKey;
+            }
+
+            if (visitorIsOfficerLun)
+            {
+                return itemIsOfficerLunMaiden
+                    || itemKey == OfficerLunIdentityKey
+                    || OfficerLunRules.IsMaiden(itemKey, null, itemName);
             }
 
             if (visitorIsSpecial)
