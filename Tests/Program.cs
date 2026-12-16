@@ -533,7 +533,7 @@ static class Program
         Check(FoodBankFullPriceRules.ClientIdentifier == "foodBankBuyer", "顾客 identifier 与 CreateFoodBankBuyer 一致");
         Check(FoodBankFullPriceRules.AffectionThreshold == 200, "全价好感阈值为 200");
 
-        // 熟络肉体：好感→预算加成边界（未捕获 / 0 / 负值 / 1 / 100 / 199 / 200 / 超过 200）
+        // 熟络肉体：好感→预算加成边界（未捕获 / 0 / 负值 / 1 / 100 / 199 / 200 / 201 / 399 / 400 / 超过 400）
         Check(FamiliarBodyRules.BudgetBonusBasisPoints(false, 0) == 0, "未捕获且 0 好感时预算加成为 0%");
         Check(FamiliarBodyRules.BudgetBonusBasisPoints(false, 100) == 0, "未捕获即使 100 好感也不获得预算加成");
         Check(FamiliarBodyRules.BudgetBonusBasisPoints(false, 300) == 0, "未捕获即使 300 好感也不获得预算加成");
@@ -544,10 +544,12 @@ static class Program
         Check(FamiliarBodyRules.BudgetBonusBasisPoints(true, 1) == 50, "已捕获 1 点好感提升 0.5% 预算");
         Check(FamiliarBodyRules.BudgetBonusBasisPoints(true, 100) == 5000, "已捕获 100 点好感提升 50% 预算");
         Check(FamiliarBodyRules.BudgetBonusBasisPoints(true, 199) == 9950, "已捕获 199 点好感提升 99.5% 预算");
-        Check(FamiliarBodyRules.BudgetBonusBasisPoints(true, 200) == 10000, "已捕获 200 点好感达到 100% 预算上限");
-        Check(FamiliarBodyRules.BudgetBonusBasisPoints(true, 201) == 10000, "已捕获 201 点好感预算封顶 100%");
-        Check(FamiliarBodyRules.BudgetBonusBasisPoints(true, 999) == 10000, "已捕获 999 点好感预算封顶 100%");
-        Check(FamiliarBodyRules.BudgetBonusBasisPoints(true, int.MaxValue) == 10000, "已捕获 int.MaxValue 好感预算不溢出并封顶 100%");
+        Check(FamiliarBodyRules.BudgetBonusBasisPoints(true, 200) == 10000, "已捕获 200 点好感提升 100% 预算");
+        Check(FamiliarBodyRules.BudgetBonusBasisPoints(true, 201) == 10050, "201 点好感预算 +100.5%");
+        Check(FamiliarBodyRules.BudgetBonusBasisPoints(true, 399) == 19950, "399 点好感预算 +199.5%");
+        Check(FamiliarBodyRules.FormatSignedPercent(FamiliarBodyRules.BudgetBonusBasisPoints(true, 400)) == "+200%", "400 点好感显示 +200%");
+        Check(FamiliarBodyRules.BudgetBonusBasisPoints(true, 999) == 20000, "已捕获 999 点好感预算封顶 200%");
+        Check(FamiliarBodyRules.BudgetBonusBasisPoints(true, int.MaxValue) == 20000, "已捕获 int.MaxValue 好感预算不溢出并封顶 200%");
 
         // 熟络肉体：信任→成功率加成边界（未捕获 / 0 / 1 / 119 / 120 / 超过 120）
         Check(FamiliarBodyRules.SuccessBonusBasisPoints(false, 0) == 0, "未捕获且 0 信任时成功率加成为 0%");
@@ -568,7 +570,8 @@ static class Program
         Check(FamiliarBodyRules.ScaleBudget(1000, 50) == 1005, "1000 × (1 + 0.5%) = 1005");
         Check(FamiliarBodyRules.ScaleBudget(1000, 5000) == 1500, "1000 × (1 + 50%) = 1500");
         Check(FamiliarBodyRules.ScaleBudget(1000, 10000) == 2000, "1000 × (1 + 100%) = 2000");
-        Check(FamiliarBodyRules.ScaleBudget(1000, 20000) == 2000, "超过 100% 的预算加成仍按 100% 钳制");
+        Check(FamiliarBodyRules.ScaleBudget(1000, 20000) == 3000, "预算 +200% 时 1000 变为 3000");
+        Check(FamiliarBodyRules.ScaleBudget(1000, 25000) == 3000, "超过 200% 的预算加成按 200% 钳制");
         Check(FamiliarBodyRules.BudgetBonusAmount(1000, 5000) == 500, "预算加成量 = 缩放后 - 原预算");
         Check(FamiliarBodyRules.ScaleBudget(int.MaxValue, 10000) == int.MaxValue, "极大预算 ×2 不溢出并钳制到 int.MaxValue");
 
@@ -629,6 +632,13 @@ static class Program
         // 场景3：高基础成功率超 100% 钳制为 100%（percent=10 -> rawAccept=80；+60% -> 100% / 0% / 0%）
         var oddsCap = FamiliarBodyRules.ComputeOdds(80, 88, 6000, false, false, false);
         Check(oddsCap.AcceptBp == 10000 && oddsCap.RefuseBp == 0 && oddsCap.WalkOutBp == 0, "最终成功率超 100% 时安全钳制到 100%");
+        var nearCap = FamiliarBodyRules.ComputeOdds(80, 88, 1950, false, false, false);
+        Check(nearCap.AcceptPercentRounded == 99 && FamiliarBodyRules.FormatPercent(nearCap.AcceptBp) == "99.5%"
+            && nearCap.EvaluateRoll(9949) == FamiliarBodyBargainOutcome.Accept
+            && nearCap.EvaluateRoll(9950) != FamiliarBodyBargainOutcome.Accept, "99.5% 不会显示为必成，保留真实失败区间");
+        var exactCap = FamiliarBodyRules.ComputeOdds(80, 88, 2000, false, false, false);
+        Check(exactCap.AcceptPercentRounded == 100 && exactCap.AcceptBp == 10000
+            && exactCap.EvaluateRoll(9999) == FamiliarBodyBargainOutcome.Accept, "刚好 100% 时最大随机数也成功");
 
         // 场景4：低基础负值先加加成再钳制（percent=75 -> rawAccept=-50, repBonus=+16 -> raw=-34; +60% -> +26%）
         var oddsLow = FamiliarBodyRules.ComputeOdds(-34, 26, 6000, false, false, false);
@@ -646,6 +656,7 @@ static class Program
 
         // 场景6：合成原版 roll 全矩阵验证（确保 OfferMarkup / DemandBuyingDiscount 原版分支与万分比结果 100% 一致）
         VerifySyntheticRollMatrix();
+        VerifyFamiliarBodyIdentities();
 
         // 苗床身份匹配边界：普通/特殊/杰克逊/导师/改造体/电子苗床/女儿/客人格/未持有/随机拾荒同名
         Check(
@@ -961,11 +972,52 @@ static class Program
         }
     }
 
+    static void VerifyFamiliarBodyIdentities()
+    {
+        var listed = new (string id, string face, string listing)[]
+        {
+            ("mentor", "mentor", "mentor"), ("wild2", "joe", "joe"),
+            ("landlord_wholesale", "landlord", "landlord"), ("inventor", "inventor", "jackson"),
+            ("georgio_luck_sale", "george", "georgio"), ("wanted3", "wanted3", "arthur"),
+        };
+        foreach (var (id, face, listing) in listed)
+        {
+            string visitor = FamiliarBodyMatchRules.SpecialIdentity(id, face);
+            string item = FamiliarBodyMatchRules.SeedbedIdentity("", face, false, listing);
+            Check(visitor == ListedSeedbedRules.CaptureIdentityKey(listing)
+                && visitor == FamiliarBodyMatchRules.SpecialIdentity("lewd_meme_SpecialNPC." + listing, null)
+                && FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, listing == "jackson", listing == "mentor",
+                    false, true, "访客", visitor, true, true, false, false, false, false, false, false,
+                    false, false, "旧苗床", item), listing + " 的专属在售苗床买入后可匹配原版访客和拓展访客");
+            Check(!FamiliarBodyMatchRules.IsCapturedSeedbedMatch(false, false, false, false, true,
+                "访客", visitor, false, true, false, false, false, false, false, false, false, false,
+                "未购买", item), listing + " 的在售未购买卡片不提供加成");
+        }
+        Check(FamiliarBodyMatchRules.SeedbedIdentity("special:georgio2", "", true, null)
+            == FamiliarBodyMatchRules.SpecialIdentity("georgioLoan", "george"), "旧档乔治奥缺立绘且来访编号不同仍匹配");
+        Check(FamiliarBodyMatchRules.SeedbedIdentity("special:eleanorIntro", "eleanor1", true, null)
+            == FamiliarBodyMatchRules.SpecialIdentity("eleanor8", "eleanor_scav"), "埃莉诺换装、换来访编号仍匹配");
+        Check(FamiliarBodyMatchRules.SeedbedIdentity("special:eleanorIntro", "", true, null)
+            == FamiliarBodyMatchRules.SpecialIdentity("eleanor8", "eleanor_scav"), "保留旧档没有立绘标记的埃莉诺苗床");
+        Check(FamiliarBodyMatchRules.SpecialIdentity("courrierMiningFree", "courrier") == "special:courrierMining"
+            && FamiliarBodyMatchRules.SpecialIdentity("courrierRedImpFree", "courrier") == "special:courrierRedImp",
+            "共用立绘的两家送货员各自匹配，互不串用加成");
+        Check(FamiliarBodyMatchRules.SpecialIdentity("eleanorUncle", "maleBM5") == null
+            && FamiliarBodyMatchRules.SpecialIdentity("serpico5", "femaleSec1") == null, "不按剧情编号前缀混淆其他角色");
+        Check(FamiliarBodyMatchRules.SeedbedIdentity("", "joe", false, null) == ""
+            && FamiliarBodyMatchRules.SeedbedIdentity("改造体", "mentor", true, "mentor") == "改造体",
+            "仅立绘相同的无身份苗床和改造体不冒充特殊 NPC");
+        Check(FamiliarBodyMatchRules.IsHeld(true, false, false)
+            && FamiliarBodyMatchRules.IsHeld(false, true, true)
+            && !FamiliarBodyMatchRules.IsHeld(false, false, true)
+            && !FamiliarBodyMatchRules.IsHeld(false, true, false), "仅玩家专用槽位内的真实子物品可补足缺失的持有标签");
+    }
+
     static void VerifySyntheticRollMatrix()
     {
         int[] rawAccepts = { -60, -20, 0, 20, 50, 80, 110 };
         int[] rawLeaves = { -10, 10, 40, 70, 88, 105 };
-        int[] bonuses = { 50, 75, 1250, 6000 };
+        int[] bonuses = { 50, 75, 1250, 1950, 2000, 6000 };
         bool[] stayFlags = { false, true };
 
         for (int a = 0; a < rawAccepts.Length; a++)
@@ -988,10 +1040,14 @@ static class Program
                             return;
                         }
 
-                        int[] sampleRolls = { 0, Math.Max(0, odds.AcceptBp - 1), Math.Min(9999, odds.AcceptBp), Math.Max(0, odds.AcceptBp + odds.RefuseBp - 1), Math.Min(9999, odds.AcceptBp + odds.RefuseBp), 9999 };
-                        for (int r = 0; r < sampleRolls.Length; r++)
+                        for (int r = 0; r < FamiliarBodyRules.BasisPointsFull; r++)
                         {
-                            var expected = odds.EvaluateRoll(sampleRolls[r]);
+                            var expected = odds.EvaluateRoll(r);
+                            if (odds.AcceptPercentRounded == 100 && expected != FamiliarBodyBargainOutcome.Accept)
+                            {
+                                Check(false, $"显示 100% 却未接受: roll={r} bonus={bonus}");
+                                return;
+                            }
                             int synthetic = FamiliarBodyRules.SyntheticVanillaRoll(expected, num3, stays);
                             FamiliarBodyBargainOutcome actual;
                             if (synthetic < num2)
@@ -1018,7 +1074,7 @@ static class Program
             }
         }
 
-        Check(true, "合成原版 roll 全矩阵验证（336 组边界场景与原版分支 100% 一致）");
+        Check(true, "504 组议价场景各遍历全部 10000 个随机值，界面必成时均接受，三种原版分支都符合预期");
     }
 
     static bool EvalBoolReduceOr(Func<string, bool> chain, string itemId)

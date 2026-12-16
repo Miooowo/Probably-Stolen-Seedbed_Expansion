@@ -56,7 +56,7 @@ familiar_body_name,Familiar Body
 familiar_body_row_label,Status
 familiar_body_tag,Familiar Body Budget{0} Chance{1}
 familiar_body_banner_stats,Aff {0}\nTrust {1}
-familiar_body_tooltip,Familiar Body\nSeedbed Affection: {0}\nBargain Budget Bonus: {1} (max 100%)\nSeedbed Trust: {2}\nBargain Chance Bonus: {3} (max 60%)\nApplies only to captured visiting customers: affection multiplies client budget by (1+bonus); trust raises Demand Discount and Add Markup success (+0.5% each per 1 point).
+familiar_body_tooltip,Familiar Body\nSeedbed Affection: {0}\nBargain Budget Bonus: {1} (max 200%)\nSeedbed Trust: {2}\nBargain Chance Bonus: {3} (max 60%)\nApplies only to captured visiting customers: affection multiplies client budget by (1+bonus); trust raises Demand Discount and Add Markup success (+0.5% each per 1 point).
 familiar_body_bargain_bonus,{0} accept chance from Familiar Body (Seedbed Trust {1})
 familiar_body_guest_line,Familiar Body: Budget {0} (Aff {1}) / Chance {2} (Trust {3})
 rep_overflow_note,Rep Overflow Lv.{0} Total {1} Rate {2}

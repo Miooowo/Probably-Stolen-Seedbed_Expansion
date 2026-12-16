@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection.Emit;
 using HarmonyLib;
 using MidnightPawn.Game;
 using TMPro;
@@ -34,14 +35,13 @@ namespace Lewd_Meme_Seedbed_Expansion
     {
         const float BargainBannerHeight = 34f;
         const float BargainBannerStep = 42f;
-        const int NegotiationModeSelling = 2;
         const string MentorSpriteSrc = "mentor";
         const string MentorMaidenName = "格蕾絲·莫爾";
 
-        static bool pendingRollActive;
-        static int pendingRollValue;
         static string lastBargainLayoutSig;
         static StoreClient cachedClient;
+        static GameItem cachedGuestCard;
+        static string cachedName;
         static FamiliarBodyState cachedState;
         static float cachedTime = -10f;
         const float PollCacheSeconds = 0.25f;
@@ -50,6 +50,8 @@ namespace Lewd_Meme_Seedbed_Expansion
         public static void InvalidateCache()
         {
             cachedClient = null;
+            cachedGuestCard = null;
+            cachedName = null;
             cachedState = default;
             cachedTime = -10f;
             lastBargainLayoutSig = null;
@@ -57,8 +59,6 @@ namespace Lewd_Meme_Seedbed_Expansion
 
         public static void Reset()
         {
-            pendingRollActive = false;
-            pendingRollValue = 0;
             budgetBoostedClients.Clear();
             InvalidateCache();
         }
@@ -73,139 +73,142 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             try
             {
+                // 生成下一位顾客预算时，上一位的客人格可能还没有收起。
+                GameItem guestCard = ReferenceEquals(client, CurrentClient()) ? CurrentGuestCard() : null;
                 float now = Time.unscaledTime;
-                if (!forceRefresh && ReferenceEquals(client, cachedClient) && (now - cachedTime) < PollCacheSeconds)
+                if (!forceRefresh && ReferenceEquals(client, cachedClient)
+                    && ReferenceEquals(guestCard, cachedGuestCard) && cachedName == client.displayName
+                    && (now - cachedTime) < PollCacheSeconds)
                 {
                     state = cachedState;
                     return cachedState.IsCaptured;
                 }
-                GameItem guestCard = CurrentGuestCard();
                 if (guestCard != null && guestCard.IsTag("MAIDEN_AUGMENTED"))
                 {
                     return false;
                 }
 
-                bool visitorIsJackson = JacksonTrade.IsJackson(client);
-                bool visitorIsMentor = MentorSeedbed.Is(client);
-                bool visitorIsOfficerLun = OfficerLun.Is(client)
-                    || (guestCard != null && OfficerLun.IsMaiden(guestCard));
-                bool visitorIsSpecial = SpecialNpc.IsSpecial(client)
-                    || (guestCard != null && guestCard.IsTag(SpecialNpc.Marker));
-
-                string visitorName = guestCard == null ? null : ItemFactory.GetStr(guestCard, "MAIDEN_NAME");
-                if (string.IsNullOrEmpty(visitorName))
-                {
-                    visitorName = client.displayName;
-                }
-
-                string visitorKey = ResolveVisitorKey(
-                    client,
-                    guestCard,
-                    visitorIsJackson,
-                    visitorIsMentor,
-                    visitorIsOfficerLun,
-                    visitorIsSpecial,
-                    visitorName);
-                List<GameItem> candidates = CollectOwnedCandidateItems();
-                List<int> matchedAffections = null;
-                List<int> matchedTrusts = null;
-
-                for (int i = 0; i < candidates.Count; i++)
-                {
-                    GameItem item = candidates[i];
-                    if (item == null || ReferenceEquals(item, guestCard))
-                    {
-                        continue;
-                    }
-
-                    try
-                    {
-                        if (!ItemLife.IsAlive(item) || !item.IsTag("MAIDEN_FEMALE"))
-                        {
-                            continue;
-                        }
-
-                        bool owned = GeneralHelper.IsItemOwned(item);
-                        if (!owned)
-                        {
-                            continue;
-                        }
-
-                        string itemName = ItemFactory.GetStr(item, "MAIDEN_NAME");
-                        string itemKey = ItemFactory.GetStr(item, "MAIDEN_IDENTITY_KEY");
-                        string itemSpriteSrc = ItemFactory.GetStr(item, "MAIDEN_SPRITE_SRC");
-                        bool isJacksonMaiden = JacksonTrade.IsMaiden(item);
-                        bool isMentorMaiden = item.IsTag(MentorSeedbed.Marker)
-                            || itemKey == FamiliarBodyMatchRules.MentorIdentityKey
-                            || (itemSpriteSrc == MentorSpriteSrc && itemName == MentorMaidenName);
-                        bool isOfficerLunMaiden = OfficerLun.IsMaiden(item);
-
-                        if (!FamiliarBodyMatchRules.IsCapturedSeedbedMatch(
-                            false,
-                            visitorIsJackson,
-                            visitorIsMentor,
-                            visitorIsOfficerLun,
-                            visitorIsSpecial,
-                            visitorName,
-                            visitorKey,
-                            owned,
-                            true,
-                            item.IsTag("MAIDEN_FROM_CLIENT"),
-                            item.IsTag("MAIDEN_DAUGHTER"),
-                            item.IsTag(ElectronicMaiden.Marker),
-                            item.IsTag("MAIDEN_AUGMENTED"),
-                            isJacksonMaiden,
-                            isMentorMaiden,
-                            isOfficerLunMaiden,
-                            item.IsTag(SpecialNpc.Marker),
-                            itemName,
-                            itemKey))
-                        {
-                            continue;
-                        }
-
-                        if (matchedAffections == null)
-                        {
-                            matchedAffections = new List<int>();
-                        }
-
-                        if (matchedTrusts == null)
-                        {
-                            matchedTrusts = new List<int>();
-                        }
-
-                        matchedAffections.Add(ItemFactory.GetInt(item, "MAIDEN_AFFECTION"));
-                        matchedTrusts.Add(ItemFactory.GetInt(item, "MAIDEN_TRUST"));
-                    }
-                    catch
-                    {
-                    }
-                }
-
-                int bestAffection = FamiliarBodyRules.SelectBestAffection(matchedAffections, out bool captured);
-                if (!captured)
-                {
-                    cachedClient = client;
-                    cachedState = default;
-                    cachedTime = now;
-                    return false;
-                }
-
-                int bestTrust = FamiliarBodyRules.SelectBestTrust(matchedTrusts, out bool _);
-                int budgetBonusBp = FamiliarBodyRules.BudgetBonusBasisPoints(true, bestAffection);
-                int successBonusBp = FamiliarBodyRules.SuccessBonusBasisPoints(true, bestTrust);
-                state = new FamiliarBodyState(true, bestAffection, bestTrust, budgetBonusBp, successBonusBp);
+                state = ResolveState(client, guestCard, CollectOwnedCandidateItems());
+                cachedGuestCard = guestCard;
+                cachedName = client.displayName;
                 cachedClient = client;
                 cachedState = state;
                 cachedTime = now;
                 TryApplyBudgetBonus(client, state);
-                return true;
+                return state.IsCaptured;
             }
             catch (Exception ex)
             {
                 Debug.LogWarning("[苗床顾客侵蚀] 读取熟络肉体状态失败: " + ex.Message);
                 return false;
             }
+        }
+
+        static FamiliarBodyState ResolveState(StoreClient client, GameItem guestCard, List<GameItem> candidates)
+        {
+            string specialKey = FamiliarBodyMatchRules.SpecialIdentity(client.identifier, client.spriteName);
+            bool visitorIsJackson = JacksonTrade.IsJackson(client) || specialKey == "special:inventor";
+            bool visitorIsMentor = MentorSeedbed.Is(client) || specialKey == FamiliarBodyMatchRules.MentorIdentityKey;
+            bool visitorIsOfficerLun = OfficerLun.Is(client)
+                || (guestCard != null && OfficerLun.IsMaiden(guestCard));
+            bool visitorIsSpecial = specialKey != null || SpecialNpc.IsSpecial(client)
+                || (guestCard != null && guestCard.IsTag(SpecialNpc.Marker));
+
+            string visitorName = guestCard?.ReadTagString("MAIDEN_NAME");
+            if (string.IsNullOrEmpty(visitorName))
+            {
+                visitorName = client.displayName;
+            }
+
+            string visitorKey = specialKey ?? ResolveVisitorKey(
+                client,
+                guestCard,
+                visitorIsJackson,
+                visitorIsMentor,
+                visitorIsOfficerLun,
+                visitorIsSpecial,
+                visitorName);
+            bool captured = false;
+            int bestAffection = int.MinValue;
+            int bestTrust = int.MinValue;
+
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                GameItem item = candidates[i];
+                if (item == null || ReferenceEquals(item, guestCard))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    if (!ItemLife.IsAlive(item) || !item.IsTag("MAIDEN_FEMALE"))
+                    {
+                        continue;
+                    }
+
+                    string itemName = item.ReadTagString("MAIDEN_NAME");
+                    string itemKey = item.ReadTagString("MAIDEN_IDENTITY_KEY");
+                    if (string.IsNullOrEmpty(itemName) && !string.IsNullOrEmpty(itemKey))
+                    {
+                        itemName = item.name;
+                    }
+                    string itemSpriteSrc = item.ReadTagString("MAIDEN_SPRITE_SRC");
+                    if (visitorIsSpecial)
+                    {
+                        itemKey = FamiliarBodyMatchRules.SeedbedIdentity(
+                            itemKey, itemSpriteSrc, item.IsTag(SpecialNpc.Marker), ListingKey(item));
+                    }
+                    bool isJacksonMaiden = visitorIsJackson && JacksonTrade.IsMaiden(item);
+                    bool isMentorMaiden = item.IsTag(MentorSeedbed.Marker)
+                        || itemKey == FamiliarBodyMatchRules.MentorIdentityKey
+                        || (itemSpriteSrc == MentorSpriteSrc && itemName == MentorMaidenName);
+                    bool isOfficerLunMaiden = visitorIsOfficerLun && OfficerLun.IsMaiden(item);
+
+                    if (!FamiliarBodyMatchRules.IsCapturedSeedbedMatch(
+                        false,
+                        visitorIsJackson,
+                        visitorIsMentor,
+                        visitorIsOfficerLun,
+                        visitorIsSpecial,
+                        visitorName,
+                        visitorKey,
+                        true, // CollectOwnedCandidateItems 已核实物品或所在专用槽位的归属
+                        true,
+                        item.IsTag("MAIDEN_FROM_CLIENT"),
+                        item.IsTag("MAIDEN_DAUGHTER"),
+                        item.IsTag(ElectronicMaiden.Marker),
+                        item.IsTag("MAIDEN_AUGMENTED"),
+                        isJacksonMaiden,
+                        isMentorMaiden,
+                        isOfficerLunMaiden,
+                        item.IsTag(SpecialNpc.Marker),
+                        itemName,
+                        itemKey))
+                    {
+                        continue;
+                    }
+
+                    int affection = item.ReadTagInt("MAIDEN_AFFECTION");
+                    int trust = item.ReadTagInt("MAIDEN_TRUST");
+                    bestAffection = Math.Max(bestAffection, affection);
+                    bestTrust = Math.Max(bestTrust, trust);
+                    captured = true;
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning("[苗床顾客侵蚀] 读取苗床身份失败: " + ex.Message);
+                }
+            }
+
+            if (!captured)
+            {
+                return default;
+            }
+
+            int budgetBonusBp = FamiliarBodyRules.BudgetBonusBasisPoints(true, bestAffection);
+            int successBonusBp = FamiliarBodyRules.SuccessBonusBasisPoints(true, bestTrust);
+            return new FamiliarBodyState(true, bestAffection, bestTrust, budgetBonusBp, successBonusBp);
         }
 
         public static string StateSignature(StoreClient client)
@@ -222,7 +225,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             return Loc.Text(
                 "familiar_body_tooltip",
-                "熟络肉体\n当前苗床好感度：{0}\n议价预算加成：{1}（上限 100%）\n当前苗床信任度：{2}\n议价成功率加成：{3}（上限 60%）\n仅对已被捕获的来访顾客生效：好感提升顾客预算（预算×(1+加成)），信任提升「要求进价折扣」与「增加售价」的成功率（各每 1 点 +0.5%）。",
+                "熟络肉体\n当前苗床好感度：{0}\n议价预算加成：{1}（上限 200%）\n当前苗床信任度：{2}\n议价成功率加成：{3}（上限 60%）\n仅对已被捕获的来访顾客生效：好感提升顾客预算（预算×(1+加成)），信任提升「要求进价折扣」与「增加售价」的成功率（各每 1 点 +0.5%）。",
                 state.Affection,
                 FamiliarBodyRules.FormatSignedPercent(state.BudgetBonusBp),
                 state.Trust,
@@ -246,10 +249,7 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
 
             budgetBoostedClients.Remove(client);
-            if (TryGetActive(client, out FamiliarBodyState state, true))
-            {
-                TryApplyBudgetBonus(client, state);
-            }
+            TryGetActive(client, out _, true);
         }
 
         static void TryApplyBudgetBonus(StoreClient client, FamiliarBodyState state)
@@ -320,65 +320,21 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
         }
 
-        public static void ArmBargainRoll(BargainUIManager manager, BargainType type, int percent)
+        // 仅由两处原版议价分支调用。此时原版已检查可议价性、刷新顾客并处理改造体。
+        public static int RollBargain(int min, int max, BargainUIManager manager, int percent)
         {
-            ClearPendingRoll();
-            if (manager == null || !FamiliarBodyRules.AppliesToBargainType((int)type))
+            StoreClient client = CurrentClient();
+            if (client == null || client.isAug || client.alwaysRejectBadBargain
+                || !TryGetActive(client, out FamiliarBodyState state, true) || state.SuccessBonusBp <= 0)
             {
-                return;
+                return RNG.GetRandomInt(min, max);
             }
 
-            try
-            {
-                bool canOffer = type == BargainType.Markup
-                    ? manager.CanOfferMarkup()
-                    : manager.CanDemandBuyingDiscount();
-                if (!canOffer)
-                {
-                    return;
-                }
-
-                StoreClient client = GetTrackedClient(manager);
-                if (client == null || client.isAug || client.alwaysRejectBadBargain)
-                {
-                    return;
-                }
-
-                if (!TryGetActive(client, out FamiliarBodyState state, true) || state.SuccessBonusBp <= 0)
-                {
-                    return;
-                }
-
-                FamiliarBodyBargainOdds odds = ComputeOddsForClient(manager, client, percent, state.SuccessBonusBp, out int rawLeaveFloor);
-                int rollBp = UnityEngine.Random.Range(0, FamiliarBodyRules.BasisPointsFull);
-                FamiliarBodyBargainOutcome outcome = odds.EvaluateRoll(rollBp);
-                pendingRollValue = FamiliarBodyRules.SyntheticVanillaRoll(outcome, rawLeaveFloor, client.staysAfterFailedBargain);
-                pendingRollActive = true;
-            }
-            catch (Exception ex)
-            {
-                ClearPendingRoll();
-                Debug.LogWarning("[苗床顾客侵蚀] 计算熟络肉体议价判定失败: " + ex.Message);
-            }
-        }
-
-        public static void ClearPendingRoll()
-        {
-            pendingRollActive = false;
-            pendingRollValue = 0;
-        }
-
-        public static bool TryConsumePendingRoll(int minInclusive, int maxInclusive, out int syntheticRoll)
-        {
-            syntheticRoll = 0;
-            if (!pendingRollActive || minInclusive != 0 || maxInclusive != 99)
-            {
-                return false;
-            }
-
-            syntheticRoll = pendingRollValue;
-            ClearPendingRoll();
-            return true;
+            var odds = ComputeOddsForClient(manager, client, percent, state.SuccessBonusBp, out int rawLeaveFloor);
+            var outcome = odds.AcceptBp == FamiliarBodyRules.BasisPointsFull
+                ? FamiliarBodyBargainOutcome.Accept
+                : odds.EvaluateRoll(UnityEngine.Random.Range(0, FamiliarBodyRules.BasisPointsFull));
+            return FamiliarBodyRules.SyntheticVanillaRoll(outcome, rawLeaveFloor, client.staysAfterFailedBargain);
         }
 
         public static bool TryBuildBargainTooltip(BargainUIManager manager, BargainType type, int percent, out string tooltip)
@@ -391,8 +347,7 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             try
             {
-                RefreshBargainManager(manager);
-                StoreClient client = GetTrackedClient(manager);
+                StoreClient client = CurrentClient();
                 if (client == null || client.isAug || !TryGetActive(client, out FamiliarBodyState state, true))
                 {
                     return false;
@@ -440,8 +395,14 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             try
             {
-                StoreClient client = GetTrackedClient(manager);
-                if (client == null || client.isAug || !TryGetActive(client, out FamiliarBodyState state, true) || state.SuccessBonusBp <= 0)
+                StoreClient client = CurrentClient();
+                if (client != null && client.isAug)
+                {
+                    // 原版改造体在掷骰前直接拒绝，原版几率接口却仍可能给出 100%。
+                    odds = FamiliarBodyRules.ComputeOdds(0, 0, 0, false, false, true);
+                    return true;
+                }
+                if (client == null || !TryGetActive(client, out FamiliarBodyState state, true) || state.SuccessBonusBp <= 0)
                 {
                     return false;
                 }
@@ -464,8 +425,7 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             try
             {
-                RefreshBargainManager(manager);
-                StoreClient client = GetTrackedClient(manager);
+                StoreClient client = CurrentClient();
                 string sig = StateSignature(client);
                 if (sig != lastBargainLayoutSig)
                 {
@@ -488,7 +448,7 @@ namespace Lewd_Meme_Seedbed_Expansion
 
             try
             {
-                StoreClient client = GetTrackedClient(manager);
+                StoreClient client = CurrentClient();
                 lastBargainLayoutSig = StateSignature(client);
                 if (client == null || !TryGetActive(client, out FamiliarBodyState state))
                 {
@@ -521,70 +481,22 @@ namespace Lewd_Meme_Seedbed_Expansion
             }
         }
 
-        public static float AppendNegotiationInfoRow(NegociationUIManager manager, StoreClient client, float currentHeight)
+        public static float AppendNegotiationInfoRow(NegotiationTabletFrame frame, float currentHeight)
         {
-            if (manager == null || client == null || !TryGetActive(client, out FamiliarBodyState state))
+            if (frame == null || frame.infoHost == null || !TryGetActive(CurrentClient(), out FamiliarBodyState state))
             {
                 return currentHeight;
             }
 
             try
             {
-                NegotiationTabletFrame frame = ModReflect.Get<NegotiationTabletFrame>(manager, "frame");
-                if (frame == null || frame.infoHost == null)
-                {
-                    return currentHeight;
-                }
-
                 float y = currentHeight > 0f ? currentHeight + 8f : 0f;
-                float added = DrawNegotiationRow(frame, y, state);
-                return y + added;
+                return y + DrawNegotiationRow(frame, y, state);
             }
             catch (Exception ex)
             {
                 Debug.LogWarning("[苗床顾客侵蚀] 绘制谈判平板熟络肉体标签失败: " + ex.Message);
                 return currentHeight;
-            }
-        }
-
-        public static void AttachNegotiationSellingRow(NegociationUIManager manager, StoreClient client)
-        {
-            if (manager == null || client == null)
-            {
-                return;
-            }
-
-            try
-            {
-                object modeObj = ModReflect.Get(manager, "mode");
-                if (modeObj == null || Convert.ToInt32(modeObj) != NegotiationModeSelling)
-                {
-                    return;
-                }
-
-                if (!TryGetActive(client, out FamiliarBodyState state))
-                {
-                    return;
-                }
-
-                NegotiationTabletFrame frame = ModReflect.Get<NegotiationTabletFrame>(manager, "frame");
-                if (frame == null || frame.infoHost == null)
-                {
-                    return;
-                }
-
-                frame.infoHost.gameObject.SetActive(true);
-                float infoHeight = DrawNegotiationRow(frame, 0f, state);
-                TabletUI.LayoutSection(frame, infoHeight, true, 432f);
-                LayoutRebuilder.ForceRebuildLayoutImmediate(frame.infoHost);
-                if (frame.body != null)
-                {
-                    LayoutRebuilder.ForceRebuildLayoutImmediate(frame.body);
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning("[苗床顾客侵蚀] 收购模式绘制熟络肉体标签失败: " + ex.Message);
             }
         }
 
@@ -710,19 +622,9 @@ namespace Lewd_Meme_Seedbed_Expansion
             return PlayerStore.Instance == null ? 0 : PlayerStore.Instance.dealMakerBargainBonus;
         }
 
-        static void RefreshBargainManager(BargainUIManager manager)
-        {
-            ModReflect.Call(manager, "Refresh");
-        }
-
-        static StoreClient GetTrackedClient(BargainUIManager manager)
-        {
-            return ModReflect.Get<StoreClient>(manager, "trackedClient");
-        }
-
         static StoreClient CurrentClient()
         {
-            PlayerStore store = PlayerStore.Instance;
+            PlayerStore store = PlayerStore.HasInstance ? PlayerStore.Instance : null;
             StoreClientInstance visit = store == null ? null : store.currentClientInstance;
             return visit == null ? null : visit.GetClientBlueprint();
         }
@@ -731,7 +633,7 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             try
             {
-                if (GuestBox.CurrentItem != null)
+                if (ItemLife.IsAlive(GuestBox.CurrentItem))
                 {
                     return GuestBox.CurrentItem;
                 }
@@ -740,7 +642,19 @@ namespace Lewd_Meme_Seedbed_Expansion
             {
             }
 
-            return SpecialNpc.Current;
+            return ItemLife.IsAlive(SpecialNpc.Current) ? SpecialNpc.Current : null;
+        }
+
+        // 特殊 NPC 模组出售的卡片可只有角色专属标记，没有 MAIDEN_IDENTITY_KEY。
+        static string ListingKey(GameItem item)
+        {
+            if (item.IsTag(ListedSeedbedRules.MarkerMentor)) return ListedSeedbedRules.KeyMentor;
+            if (item.IsTag(ListedSeedbedRules.MarkerJoe)) return ListedSeedbedRules.KeyJoe;
+            if (item.IsTag(ListedSeedbedRules.MarkerLandlord)) return ListedSeedbedRules.KeyLandlord;
+            if (item.IsTag(ListedSeedbedRules.MarkerJackson)) return ListedSeedbedRules.KeyJackson;
+            if (item.IsTag(ListedSeedbedRules.MarkerGeorgio)) return ListedSeedbedRules.KeyGeorgio;
+            if (item.IsTag(ListedSeedbedRules.MarkerArthur)) return ListedSeedbedRules.KeyArthur;
+            return null;
         }
 
         static string ResolveVisitorKey(
@@ -767,8 +681,8 @@ namespace Lewd_Meme_Seedbed_Expansion
                 return FamiliarBodyMatchRules.OfficerLunIdentityKey;
             }
 
-            string key = guestCard == null ? null : ItemFactory.GetStr(guestCard, "MAIDEN_IDENTITY_KEY");
-            string sprite = guestCard == null ? null : ItemFactory.GetStr(guestCard, "MAIDEN_SPRITE_SRC");
+            string key = guestCard?.ReadTagString("MAIDEN_IDENTITY_KEY");
+            string sprite = guestCard?.ReadTagString("MAIDEN_SPRITE_SRC");
             if (string.IsNullOrEmpty(sprite) && client != null)
             {
                 sprite = client.spriteName;
@@ -805,121 +719,118 @@ namespace Lewd_Meme_Seedbed_Expansion
         {
             var result = new List<GameItem>();
             var seen = new HashSet<GameItem>();
-
-            List<GameItem> owned = ItemLife.AllOwned();
-            if (owned != null)
+            var machines = new HashSet<GameItem>();
+            foreach (GameItem item in ItemLife.AllOwned())
             {
-                for (int i = 0; i < owned.Count; i++)
+                if (item == null) continue;
+                if (item.IsTag("MAIDEN_FEMALE"))
                 {
-                    GameItem item = owned[i];
-                    if (item != null && seen.Add(item))
-                    {
-                        result.Add(item);
-                    }
+                    if (ItemLife.IsAlive(item) && GeneralHelper.IsItemEffectivelyOwned(item) && seen.Add(item)) result.Add(item);
+                }
+                else if (item.identifier == "tentacle_box" || item.identifier == "milking_machine"
+                    || item.identifier == "tentacle_body" || item.IsTag("TENTACLE_BODY_TAG"))
+                {
+                    machines.Add(item);
                 }
             }
 
-            // 兜底覆盖触手本体与触手榨乳改造机内部网格，避免容器窗口状态异常时遗漏苗床。
-            try
+            // 读档、升级或重新建窗后，注册表与仓库遍历可能只有一边能找到容器。
+            machines.UnionWith(TentacleBody.InstancesSnapshot());
+            machines.UnionWith(MilkingMachine.Instances);
+            foreach (GameItem machine in machines)
             {
-                List<GameItem> bodies = TentacleBody.InstancesSnapshot();
-                if (bodies != null)
+                try
                 {
-                    for (int i = 0; i < bodies.Count; i++)
+                    if (!ItemLife.IsAlive(machine) || !GeneralHelper.IsItemEffectivelyOwned(machine)) continue;
+                    if (machine.identifier == "tentacle_box")
                     {
-                        AddGridItems(TentacleBody.GridsOf(bodies[i]), result, seen);
+                        AddGridItems(MachineHelper.GetBodyStorage(machine, 0) as GameGridInventory, true, result, seen);
+                        continue;
+                    }
+
+                    bool milking = machine.identifier == "milking_machine";
+                    var grids = milking ? MilkingMachine.GridsOf(machine) : TentacleBody.GridsOf(machine);
+                    if (grids == null) continue;
+                    var brood = milking ? null : TentacleBody.BroodOf(grids);
+                    for (int i = 0; i < grids.Count; i++)
+                    {
+                        bool maidenSlot = milking ? i == 0 || i == 2 : ReferenceEquals(grids[i], brood);
+                        AddGridItems(grids[i], maidenSlot, result, seen);
                     }
                 }
-            }
-            catch
-            {
-            }
-
-            try
-            {
-                List<GameItem> machines = MilkingMachine.Instances;
-                if (machines != null)
+                catch (Exception ex)
                 {
-                    for (int i = 0; i < machines.Count; i++)
-                    {
-                        AddGridItems(MilkingMachine.GridsOf(machines[i]), result, seen);
-                    }
+                    Debug.LogWarning("[苗床顾客侵蚀] 读取苗床容器失败: " + ex.Message);
                 }
             }
-            catch
-            {
-            }
-
             return result;
         }
 
-        static void AddGridItems(List<GameGridInventory> grids, List<GameItem> output, HashSet<GameItem> seen)
+        static void AddGridItems(GameGridInventory grid, bool maidenSlot, List<GameItem> output, HashSet<GameItem> seen)
         {
-            if (grids == null)
+            var children = grid?.childItems;
+            if (children == null) return;
+            foreach (GameItem item in children)
             {
-                return;
-            }
-
-            for (int i = 0; i < grids.Count; i++)
-            {
-                GameGridInventory grid = grids[i];
-                if (grid == null || grid.childItems == null)
+                if (item == null || seen.Contains(item) || !item.IsTag("MAIDEN_FEMALE") || !ItemLife.IsAlive(item)) continue;
+                // 仅玩家容器内真实占用的苗床槽位可补足子物品缺失的归属标签，不改写存档。
+                if (FamiliarBodyMatchRules.IsHeld(GeneralHelper.IsItemOwned(item), maidenSlot,
+                    ReferenceEquals(item.parentInventory, grid)) && seen.Add(item))
                 {
-                    continue;
+                    output.Add(item);
                 }
+            }
+        }
+    }
 
-                for (int j = 0; j < grid.childItems.Count; j++)
+    // 直接替换两个方法内唯一的 RNG.GetRandomInt(0, 99)，避免全局拦截被内联或被其他随机调用消耗。
+    [HarmonyPatch]
+    internal static class FamiliarBodyBargainRollPatch
+    {
+        [HarmonyTranspiler]
+        [HarmonyPatch(typeof(BargainUIManager), nameof(BargainUIManager.OfferMarkup))]
+        static IEnumerable<CodeInstruction> Markup(IEnumerable<CodeInstruction> instructions)
+        {
+            return ReplaceRoll(instructions);
+        }
+
+        [HarmonyTranspiler]
+        [HarmonyPatch(typeof(BargainUIManager), nameof(BargainUIManager.DemandBuyingDiscount))]
+        static IEnumerable<CodeInstruction> BuyingDiscount(IEnumerable<CodeInstruction> instructions)
+        {
+            return ReplaceRoll(instructions);
+        }
+
+        internal static IEnumerable<CodeInstruction> ReplaceRoll(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = new List<CodeInstruction>(instructions);
+            var random = ((Func<int, int, int>)RNG.GetRandomInt).Method;
+            int index = -1;
+            for (int i = 2; i < code.Count; i++)
+            {
+                if (code[i].Calls(random) && code[i - 2].LoadsConstant(0) && code[i - 1].LoadsConstant(99))
                 {
-                    GameItem item = grid.childItems[j];
-                    if (item != null && seen.Add(item))
+                    if (index >= 0)
                     {
-                        output.Add(item);
+                        index = -1;
+                        break;
                     }
+                    index = i;
                 }
             }
-        }
-    }
 
-    [HarmonyPatch(typeof(BargainUIManager), nameof(BargainUIManager.OfferMarkup))]
-    internal static class FamiliarBodyOfferMarkupPatch
-    {
-        static void Prefix(BargainUIManager __instance, int percent)
-        {
-            FamiliarBody.ArmBargainRoll(__instance, BargainType.Markup, percent);
-        }
-
-        static void Finalizer()
-        {
-            FamiliarBody.ClearPendingRoll();
-        }
-    }
-
-    [HarmonyPatch(typeof(BargainUIManager), nameof(BargainUIManager.DemandBuyingDiscount))]
-    internal static class FamiliarBodyDemandBuyingDiscountPatch
-    {
-        static void Prefix(BargainUIManager __instance, int percent)
-        {
-            FamiliarBody.ArmBargainRoll(__instance, BargainType.BuyingDiscount, percent);
-        }
-
-        static void Finalizer()
-        {
-            FamiliarBody.ClearPendingRoll();
-        }
-    }
-
-    [HarmonyPatch(typeof(RNG), nameof(RNG.GetRandomInt), new[] { typeof(int), typeof(int) })]
-    internal static class FamiliarBodyBargainRngPatch
-    {
-        static bool Prefix(int minInclusive, int maxInclusive, ref int __result)
-        {
-            if (FamiliarBody.TryConsumePendingRoll(minInclusive, maxInclusive, out int synthetic))
+            if (index < 0)
             {
-                __result = synthetic;
-                return false;
+                Debug.LogWarning("[苗床顾客侵蚀] 未找到唯一的议价随机判定，保留原版判定。");
+                return code;
             }
 
-            return true;
+            // 保留原来的 min、max，再传入当前议价面板及原版已取绝对值的 percent。
+            var roll = (Func<int, int, BargainUIManager, int, int>)FamiliarBody.RollBargain;
+            code[index].operand = roll.Method;
+            code.Insert(index, new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(code[index]));
+            code.Insert(index + 1, new CodeInstruction(OpCodes.Ldarg_1));
+            return code;
         }
     }
 
@@ -989,21 +900,16 @@ namespace Lewd_Meme_Seedbed_Expansion
         }
     }
 
-    [HarmonyPatch(typeof(NegociationUIManager), "BuildInfoBlock")]
-    internal static class FamiliarBodyNegotiationInfoBlockPatch
+    // 部分交易模式不走 BuildInfoBlock。等平板填完原有信息及翻页按钮，再统一追加状态行。
+    [HarmonyPatch(typeof(TabletUI), nameof(TabletUI.LayoutSection))]
+    internal static class FamiliarBodyNegotiationLayoutPatch
     {
-        static void Postfix(NegociationUIManager __instance, StoreClient storeClient, ref float __result)
+        static void Prefix(TabletFrame frame, ref float infoHeight)
         {
-            __result = FamiliarBody.AppendNegotiationInfoRow(__instance, storeClient, __result);
-        }
-    }
-
-    [HarmonyPatch(typeof(NegociationUIManager), "Rebuild")]
-    internal static class FamiliarBodyNegotiationRebuildPatch
-    {
-        static void Postfix(NegociationUIManager __instance, StoreClient storeClient)
-        {
-            FamiliarBody.AttachNegotiationSellingRow(__instance, storeClient);
+            if (frame is NegotiationTabletFrame negotiation)
+            {
+                infoHeight = FamiliarBody.AppendNegotiationInfoRow(negotiation, infoHeight);
+            }
         }
     }
 

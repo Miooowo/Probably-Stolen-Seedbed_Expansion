@@ -56,7 +56,7 @@ familiar_body_name,熟络肉体
 familiar_body_row_label,状态
 familiar_body_tag,熟络肉体 预算{0} 成功率{1}
 familiar_body_banner_stats,好感 {0}\n信任 {1}
-familiar_body_tooltip,熟络肉体\n当前苗床好感度：{0}\n议价预算加成：{1}（上限 100%）\n当前苗床信任度：{2}\n议价成功率加成：{3}（上限 60%）\n仅对已被捕获的来访顾客生效：好感提升顾客预算（预算×(1+加成)），信任提升「要求进价折扣」与「增加售价」的成功率（各每 1 点 +0.5%）。
+familiar_body_tooltip,熟络肉体\n当前苗床好感度：{0}\n议价预算加成：{1}（上限 200%）\n当前苗床信任度：{2}\n议价成功率加成：{3}（上限 60%）\n仅对已被捕获的来访顾客生效：好感提升顾客预算（预算×(1+加成)），信任提升「要求进价折扣」与「增加售价」的成功率（各每 1 点 +0.5%）。
 familiar_body_bargain_bonus,{0} 接受概率来自熟络肉体（苗床信任度 {1}）
 familiar_body_guest_line,熟络肉体：预算 {0}（好感 {1}）/ 成功率 {2}（信任 {3}）
 rep_overflow_note,声望溢转 Lv.{0} 累计 {1} 转化率 {2}
